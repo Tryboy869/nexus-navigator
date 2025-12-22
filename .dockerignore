@@ -1,0 +1,57 @@
+# Dependencies
+node_modules
+npm-debug.log
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs
+*.log
+
+# Database (sera créée au runtime)
+data
+*.db
+*.db-shm
+*.db-wal
+
+# Browser profiles (sera créé au runtime)
+browser_profiles
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+
+# Documentation
+README.md
+CONTRIBUTING.md
+DEPLOY.md
+LICENSE
+
+# Tests
+test-security.js
+
+# Scripts
+quickstart.sh
+
+# Build
+dist
+build
+
+# Playwright cache (déjà inclus dans l'image)
+.playwright
+
+# Temporary
+tmp
+temp
+*.tmp
