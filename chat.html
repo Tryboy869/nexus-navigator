@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Chat - Nexus Navigator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { 
+      margin: 0; 
+      padding: 0; 
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* MOBILE HEADER */
+    .mobile-header {
+      background: #1a1a24;
+      padding: 12px 16px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      color: #6b8cff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .menu-btn {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 8px;
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: -100%;
+      width: 280px;
+      height: 100vh;
+      background: #1a1a24;
+      border-right: 1px solid #2a2a3a;
+      display: flex;
+      flex-direction: column;
+      transition: left 0.3s ease;
+      z-index: 1000;
+    }
+
+    .sidebar.open {
+      left: 0;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .nav-menu {
+      flex: 1;
+      padding: 20px 0;
+      overflow-y: auto;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      color: #9090a8;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-left: 3px solid transparent;
+      text-decoration: none;
+    }
+
+    .nav-item.active {
+      background: rgba(107, 140, 255, 0.15);
+      color: #6b8cff;
+      border-left-color: #6b8cff;
+    }
+
+    .user-section {
+      padding: 16px 20px;
+      border-top: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 999;
+    }
+
+    .overlay.active {
+      display: block;
+    }
+
+    /* CHAT CONTAINER */
+    .chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .welcome-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 20px;
+      padding-top: 40px;
+      text-align: center;
+      overflow-y: auto;
+    }
+
+    .welcome-screen h2 {
+      font-size: 24px;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .welcome-screen p {
+      color: #9090a8;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+
+    .examples {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .example-card {
+      background: #1a1a24;
+      padding: 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      text-align: left;
+      transition: all 0.2s;
+    }
+
+    .example-card:hover {
+      border-color: #6b8cff;
+    }
+
+    .example-icon {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+
+    .example-text {
+      color: #e8e8f0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .messages.active {
+      display: flex;
+    }
+
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 100%;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .message-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+
+    .message.ai .message-avatar {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .message.user .message-avatar {
+      background: #2a2a3a;
+      color: #e8e8f0;
+    }
+
+    .message-content {
+      background: #1a1a24;
+      padding: 12px;
+      border-radius: 12px;
+      flex: 1;
+      max-width: calc(100% - 42px);
+    }
+
+    .message.user .message-content {
+      background: rgba(107, 140, 255, 0.15);
+    }
+
+    .message-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .message-name {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .message-time {
+      font-size: 11px;
+      color: #9090a8;
+    }
+
+    .message-text {
+      color: #e8e8f0;
+      line-height: 1.5;
+      font-size: 14px;
+      word-wrap: break-word;
+    }
+
+    /* INPUT CONTAINER */
+    .input-container {
+      padding: 12px 16px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      border-top: 1px solid #2a2a3a;
+      background: #1a1a24;
+      flex-shrink: 0;
+    }
+
+    .input-wrapper {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .input-field {
+      flex: 1;
+      background: #0a0a0f;
+      border: 2px solid #2a2a3a;
+      border-radius: 12px;
+      padding: 12px;
+      color: #e8e8f0;
+      font-size: 15px;
+      resize: none;
+      font-family: inherit;
+      max-height: 120px;
+      min-height: 44px;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: #6b8cff;
+    }
+
+    .send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (min-width: 768px) {
+      .app {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+      }
+
+      .mobile-header {
+        display: none;
+      }
+
+      .sidebar {
+        position: static;
+        left: 0;
+      }
+
+      .overlay {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="mobile-header">
+      <div class="logo">
+        <i class="fa-solid fa-compass"></i>
+        Nexus Navigator
+      </div>
+      <button class="menu-btn" id="menuBtn">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <i class="fa-solid fa-compass"></i>
+          Nexus Navigator
+        </div>
+        <button class="close-btn" id="closeBtn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="nav-menu">
+        <a href="/chat.html" class="nav-item active">
+          <i class="fa-solid fa-comments"></i>
+          <span>Chat</span>
+        </a>
+        <a href="/config.html" class="nav-item">
+          <i class="fa-solid fa-gear"></i>
+          <span>Configuration</span>
+        </a>
+        <a href="/historique.html" class="nav-item">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Historique</span>
+        </a>
+        <a href="/sessions.html" class="nav-item">
+          <i class="fa-solid fa-globe"></i>
+          <span>Sessions</span>
+        </a>
+      </div>
+
+      <div class="user-section">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div>
+            <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
+            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
+          </div>
+        </div>
+        <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="chat-container">
+      <div class="welcome-screen" id="welcomeScreen">
+        <h2>Que puis-je faire pour vous ?</h2>
+        <p>Demandez-moi de naviguer sur le web</p>
+
+        <div class="examples">
+          <div class="example-card" data-example="Va sur GitHub et trouve le lien Sign In">
+            <div class="example-icon"><i class="fa-brands fa-github"></i></div>
+            <div class="example-text">Va sur GitHub et trouve le lien Sign In</div>
+          </div>
+
+          <div class="example-card" data-example="Recherche Python tutorials sur Google">
+            <div class="example-icon"><i class="fa-brands fa-google"></i></div>
+            <div class="example-text">Recherche Python tutorials sur Google</div>
+          </div>
+
+          <div class="example-card" data-example="Va sur Stack Overflow">
+            <div class="example-icon"><i class="fa-brands fa-stack-overflow"></i></div>
+            <div class="example-text">Va sur Stack Overflow</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="input-container">
+        <div class="input-wrapper">
+          <textarea 
+            class="input-field" 
+            id="promptInput" 
+            placeholder="Demandez-moi quelque chose..."
+            rows="1"
+          ></textarea>
+          <button class="send-btn" id="sendBtn">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    if (!token) {
+      window.location.href = '/';
+    }
+
+    document.getElementById('userName').textContent = user.email?.split('@')[0] || 'User';
+    document.getElementById('userAvatar').textContent = (user.email?.[0] || 'U').toUpperCase();
+
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+
+    const menuBtn = document.getElementById('menuBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+
+    function toggleSidebar() {
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('active');
+    }
+
+    menuBtn.addEventListener('click', toggleSidebar);
+    closeBtn.addEventListener('click', toggleSidebar);
+    overlay.addEventListener('click', toggleSidebar);
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.clear();
+      window.location.href = '/';
+    });
+
+    document.querySelectorAll('.example-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const example = card.dataset.example;
+        document.getElementById('promptInput').value = example;
+        document.getElementById('welcomeScreen').style.display = 'none';
+        document.getElementById('messages').classList.add('active');
+        document.getElementById('promptInput').focus();
+      });
+    });
+
+    document.getElementById('sendBtn').addEventListener('click', sendMessage);
+    document.getElementById('promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    async function sendMessage() {
+      const input = document.getElementById('promptInput');
+      const prompt = input.value.trim();
+
+      if (!prompt) return;
+
+      document.getElementById('welcomeScreen').style.display = 'none';
+      document.getElementById('messages').classList.add('active');
+
+      addMessage('user', prompt);
+      input.value = '';
+
+      const sendBtn = document.getElementById('sendBtn');
+      sendBtn.disabled = true;
+
+      try {
+        const response = await fetch('/api/workflows', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ prompt })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          const message = data.result?.message || 'Workflow terminé';
+          addMessage('ai', message, data.result);
+        } else {
+          addMessage('ai', data.message || 'Erreur lors de l\'exécution');
+        }
+      } catch (error) {
+        addMessage('ai', 'Erreur de connexion au serveur');
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    function addMessage(type, text, result = null) {
+      const messages = document.getElementById('messages');
+      const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+      const messageEl = document.createElement('div');
+      messageEl.className = `message ${type}`;
+
+      messageEl.innerHTML = `
+        <div class="message-avatar">
+          <i class="fa-solid ${type === 'ai' ? 'fa-robot' : 'fa-user'}"></i>
+        </div>
+        <div class="message-content">
+          <div class="message-header">
+            <span class="message-name">${type === 'ai' ? 'Nexus AI' : 'Vous'}</span>
+            <span class="message-time">${time}</span>
+          </div>
+          <div class="message-text">${text}</div>
+        </div>
+      `;
+
+      messages.appendChild(messageEl);
+      messages.scrollTop = messages.scrollHeight;
+    }
+  </script>
+</body>
+</html>
