@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexus Navigator - Votre IA, partout sur le web</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .container {
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    
+    .hero {
+      color: white;
+      text-align: center;
+    }
+    
+    .hero h1 {
+      font-size: 28px;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+    
+    .hero .tagline {
+      font-size: 16px;
+      margin-bottom: 20px;
+      opacity: 0.9;
+    }
+    
+    .features {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 12px;
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+    }
+    
+    .feature-icon {
+      width: 36px;
+      height: 36px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    
+    .auth-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+    
+    .auth-card h2 {
+      font-size: 24px;
+      color: #2d3748;
+      margin-bottom: 8px;
+    }
+    
+    .auth-card .subtitle {
+      color: #718096;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+    
+    .form-group {
+      margin-bottom: 16px;
+    }
+    
+    .form-group label {
+      display: block;
+      color: #2d3748;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    
+    .form-group input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      font-size: 16px;
+      transition: all 0.3s ease;
+    }
+    
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .btn {
+      width: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    
+    .btn:active {
+      transform: scale(0.98);
+    }
+    
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    .toggle-auth {
+      text-align: center;
+      margin-top: 16px;
+      color: #718096;
+      font-size: 14px;
+    }
+    
+    .toggle-auth button {
+      background: none;
+      border: none;
+      color: #667eea;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 4px;
+    }
+    
+    .error-message {
+      background: #fee;
+      color: #c00;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      display: none;
+    }
+    
+    @media (min-width: 768px) {
+      .container {
+        max-width: 1200px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+      }
+      
+      .hero {
+        text-align: left;
+      }
+      
+      .hero h1 {
+        font-size: 48px;
+        margin-bottom: 20px;
+      }
+      
+      .hero .tagline {
+        font-size: 24px;
+        margin-bottom: 30px;
+      }
+      
+      .feature-item {
+        font-size: 16px;
+        gap: 12px;
+      }
+      
+      .feature-icon {
+        width: 40px;
+        height: 40px;
+      }
+      
+      .auth-card {
+        padding: 40px;
+      }
+      
+      .auth-card h2 {
+        font-size: 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <h1>Nexus Navigator</h1>
+      <p class="tagline">Votre IA, partout sur le web</p>
+      
+      <div class="features">
+        <div class="feature-item">
+          <div class="feature-icon">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <span>Navigation web intelligente par conversation</span>
+        </div>
+        
+        <div class="feature-item">
+          <div class="feature-icon">
+            <i class="fa-solid fa-key"></i>
+          </div>
+          <span>Apportez votre propre clé API (BYOK)</span>
+        </div>
+        
+        <div class="feature-item">
+          <div class="feature-icon">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <span>Authentification gérée par vous</span>
+        </div>
+        
+        <div class="feature-item">
+          <div class="feature-icon">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <span>Workflows automatisés en langage naturel</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="auth-card">
+      <h2 id="authTitle">Connexion</h2>
+      <p class="subtitle">Accédez à votre assistant IA</p>
+      
+      <div class="error-message" id="errorMessage"></div>
+      
+      <form id="authForm">
+        <div class="form-group">
+          <label for="email">
+            <i class="fa-solid fa-envelope"></i>
+            Email
+          </label>
+          <input type="email" id="email" required placeholder="votre@email.com" autocomplete="email">
+        </div>
+        
+        <div class="form-group">
+          <label for="password">
+            <i class="fa-solid fa-lock"></i>
+            Mot de passe
+          </label>
+          <input type="password" id="password" required placeholder="••••••••" autocomplete="current-password">
+        </div>
+        
+        <button type="submit" class="btn" id="submitBtn">
+          <i class="fa-solid fa-arrow-right"></i>
+          <span id="btnText">Se connecter</span>
+        </button>
+      </form>
+      
+      <div class="toggle-auth">
+        <span id="toggleText">Pas encore de compte ?</span>
+        <button type="button" id="toggleBtn">Créer un compte</button>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    let isLoginMode = true;
+    
+    const authForm = document.getElementById('authForm');
+    const authTitle = document.getElementById('authTitle');
+    const btnText = document.getElementById('btnText');
+    const toggleText = document.getElementById('toggleText');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorMessage = document.getElementById('errorMessage');
+    
+    toggleBtn.addEventListener('click', () => {
+      isLoginMode = !isLoginMode;
+      
+      if (isLoginMode) {
+        authTitle.textContent = 'Connexion';
+        btnText.textContent = 'Se connecter';
+        toggleText.textContent = 'Pas encore de compte ?';
+        toggleBtn.textContent = 'Créer un compte';
+      } else {
+        authTitle.textContent = 'Inscription';
+        btnText.textContent = 'Créer mon compte';
+        toggleText.textContent = 'Déjà un compte ?';
+        toggleBtn.textContent = 'Se connecter';
+      }
+      
+      errorMessage.style.display = 'none';
+    });
+    
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      
+      submitBtn.disabled = true;
+      btnText.textContent = 'Chargement...';
+      errorMessage.style.display = 'none';
+      
+      try {
+        const endpoint = isLoginMode ? '/api/auth/login' : '/api/auth/register';
+        
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          localStorage.setItem('token', data.token);
+          localStorage.setItem('user', JSON.stringify(data.user));
+          window.location.href = '/dashboard.html';
+        } else {
+          errorMessage.textContent = data.message || 'Une erreur est survenue';
+          errorMessage.style.display = 'block';
+        }
+      } catch (error) {
+        errorMessage.textContent = 'Erreur de connexion au serveur';
+        errorMessage.style.display = 'block';
+      } finally {
+        submitBtn.disabled = false;
+        btnText.textContent = isLoginMode ? 'Se connecter' : 'Créer mon compte';
+      }
+    });
+  </script>
+</body>
+</html>
