@@ -332,6 +332,17 @@ app.delete('/api/providers/:id', authMiddleware, async (req, res) => {
   }
 });
 
+app.post('/api/providers/fetch-models', authMiddleware, async (req, res) => {
+  try {
+    const { provider, apiKey, apiEndpoint } = req.body;
+    const result = await backend.fetchAvailableModels(provider, apiKey, apiEndpoint);
+    res.json(result);
+  } catch (error) {
+    securityLogger.error('API_ERROR', { endpoint: '/api/providers/fetch-models', error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // ==================== WORKFLOWS ====================
 
 app.post('/api/workflows', authMiddleware, async (req, res) => {
