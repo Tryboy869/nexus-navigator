@@ -1,5 +1,5 @@
-// server.js - NEXUS NAVIGATOR - Backend Complet
-import Database from 'better-sqlite3';
+// server.js - NEXUS NAVIGATOR - Backend avec Turso Database
+import { createClient } from '@libsql/client';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { nanoid } from 'nanoid';
@@ -19,18 +19,14 @@ export class BackendService {
   }
 
   async init() {
-    // Init Database
-    const dataDir = path.join(__dirname, 'data');
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
-    }
-
-    const dbPath = process.env.DATABASE_PATH || './data/nexus.db';
-    this.db = new Database(dbPath);
-    this.db.pragma('journal_mode = WAL');
+    // Init Turso Database
+    this.db = createClient({
+      url: process.env.TURSO_DATABASE_URL,
+      authToken: process.env.TURSO_AUTH_TOKEN,
+    });
     
-    this.initTables();
-    console.log('[Backend] Database initialized');
+    await this.initTables();
+    console.log('[Backend] Turso Database connected');
 
     // Init browser profiles directory
     const profilesDir = path.join(__dirname, 'browser_profiles');
@@ -40,9 +36,9 @@ export class BackendService {
     console.log('[Backend] Browser profiles directory ready');
   }
 
-  initTables() {
+  async initTables() {
     // Users
-    this.db.exec(`
+    await this.db.execute(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         email TEXT UNIQUE NOT NULL,
@@ -54,7 +50,7 @@ export class BackendService {
     `);
 
     // API Providers (BYOK)
-    this.db.exec(`
+    await this.db.execute(`
       CREATE TABLE IF NOT EXISTS api_providers (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
@@ -69,7 +65,7 @@ export class BackendService {
     `);
 
     // Browser Sessions (User-Managed Auth)
-    this.db.exec(`
+    await this.db.execute(`
       CREATE TABLE IF NOT EXISTS browser_sessions (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
@@ -82,7 +78,7 @@ export class BackendService {
     `);
 
     // Workflows
-    this.db.exec(`
+    await this.db.execute(`
       CREATE TABLE IF NOT EXISTS workflows (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
@@ -99,7 +95,7 @@ export class BackendService {
     `);
 
     // Usage Stats
-    this.db.exec(`
+    await this.db.execute(`
       CREATE TABLE IF NOT EXISTS usage_stats (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
@@ -107,17 +103,14 @@ export class BackendService {
         workflows_count INTEGER DEFAULT 0,
         success_count INTEGER DEFAULT 0,
         total_duration_ms INTEGER DEFAULT 0,
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        UNIQUE(user_id, date)
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
 
     // Indexes
-    this.db.exec(`
-      CREATE INDEX IF NOT EXISTS idx_workflows_user ON workflows(user_id);
-      CREATE INDEX IF NOT EXISTS idx_browser_sessions_user ON browser_sessions(user_id);
-      CREATE INDEX IF NOT EXISTS idx_usage_stats_user_date ON usage_stats(user_id, date);
-    `);
+    await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_workflows_user ON workflows(user_id)`);
+    await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_browser_sessions_user ON browser_sessions(user_id)`);
+    await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_usage_stats_user_date ON usage_stats(user_id, date)`);
   }
 
   // ==================== AUTH ====================
@@ -128,10 +121,10 @@ export class BackendService {
       const passwordHash = await bcrypt.hash(password, 10);
       const now = Date.now();
 
-      this.db.prepare(`
-        INSERT INTO users (id, email, password_hash, created_at)
-        VALUES (?, ?, ?, ?)
-      `).run(id, email, passwordHash, now);
+      await this.db.execute({
+        sql: 'INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
+        args: [id, email, passwordHash, now]
+      });
 
       const token = jwt.sign({ userId: id, email }, process.env.JWT_SECRET || 'secret', {
         expiresIn: '7d'
@@ -147,7 +140,12 @@ export class BackendService {
   }
 
   async login(email, password) {
-    const user = this.db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM users WHERE email = ?',
+      args: [email]
+    });
+    
+    const user = result.rows[0];
     
     if (!user) {
       return { success: false, message: 'Invalid credentials' };
@@ -159,7 +157,10 @@ export class BackendService {
     }
 
     // Update last login
-    this.db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(Date.now(), user.id);
+    await this.db.execute({
+      sql: 'UPDATE users SET last_login = ? WHERE id = ?',
+      args: [Date.now(), user.id]
+    });
 
     const token = jwt.sign({ userId: user.id, email: user.email }, process.env.JWT_SECRET || 'secret', {
       expiresIn: '7d'
@@ -187,40 +188,37 @@ export class BackendService {
     const id = nanoid();
     const now = Date.now();
 
-    this.db.prepare(`
-      INSERT INTO api_providers (id, user_id, provider, api_key, api_endpoint, model, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(id, userId, provider, apiKey, apiEndpoint, model, now);
+    await this.db.execute({
+      sql: 'INSERT INTO api_providers (id, user_id, provider, api_key, api_endpoint, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [id, userId, provider, apiKey, apiEndpoint, model, now]
+    });
 
     return { success: true, providerId: id };
   }
 
-  getProviders(userId) {
-    const providers = this.db.prepare(`
-      SELECT id, provider, api_endpoint, model, is_active, created_at
-      FROM api_providers
-      WHERE user_id = ? AND is_active = 1
-    `).all(userId);
+  async getProviders(userId) {
+    const result = await this.db.execute({
+      sql: 'SELECT id, provider, api_endpoint, model, is_active, created_at FROM api_providers WHERE user_id = ? AND is_active = 1',
+      args: [userId]
+    });
 
-    return { success: true, providers };
+    return { success: true, providers: result.rows };
   }
 
-  getActiveProvider(userId) {
-    const provider = this.db.prepare(`
-      SELECT * FROM api_providers
-      WHERE user_id = ? AND is_active = 1
-      ORDER BY created_at DESC
-      LIMIT 1
-    `).get(userId);
+  async getActiveProvider(userId) {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM api_providers WHERE user_id = ? AND is_active = 1 ORDER BY created_at DESC LIMIT 1',
+      args: [userId]
+    });
 
-    return provider;
+    return result.rows[0];
   }
 
-  deleteProvider(userId, providerId) {
-    this.db.prepare(`
-      DELETE FROM api_providers
-      WHERE id = ? AND user_id = ?
-    `).run(providerId, userId);
+  async deleteProvider(userId, providerId) {
+    await this.db.execute({
+      sql: 'DELETE FROM api_providers WHERE id = ? AND user_id = ?',
+      args: [providerId, userId]
+    });
 
     return { success: true };
   }
@@ -262,14 +260,14 @@ export class BackendService {
     const startTime = Date.now();
 
     // Create workflow record
-    this.db.prepare(`
-      INSERT INTO workflows (id, user_id, prompt, status, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(workflowId, userId, prompt, 'running', startTime);
+    await this.db.execute({
+      sql: 'INSERT INTO workflows (id, user_id, prompt, status, created_at) VALUES (?, ?, ?, ?, ?)',
+      args: [workflowId, userId, prompt, 'running', startTime]
+    });
 
     try {
       // Get AI provider
-      const provider = this.getActiveProvider(userId);
+      const provider = await this.getActiveProvider(userId);
       if (!provider) {
         throw new Error('No active AI provider configured');
       }
@@ -285,22 +283,21 @@ export class BackendService {
       const duration = endTime - startTime;
 
       // Update workflow
-      this.db.prepare(`
-        UPDATE workflows
-        SET status = ?, result = ?, steps = ?, duration_ms = ?, confidence_level = ?, completed_at = ?
-        WHERE id = ?
-      `).run(
-        result.status,
-        JSON.stringify(result.data),
-        JSON.stringify(result.steps),
-        duration,
-        result.confidence,
-        endTime,
-        workflowId
-      );
+      await this.db.execute({
+        sql: 'UPDATE workflows SET status = ?, result = ?, steps = ?, duration_ms = ?, confidence_level = ?, completed_at = ? WHERE id = ?',
+        args: [
+          result.status,
+          JSON.stringify(result.data),
+          JSON.stringify(result.steps),
+          duration,
+          result.confidence,
+          endTime,
+          workflowId
+        ]
+      });
 
       // Update stats
-      this.updateUsageStats(userId, result.status === 'success');
+      await this.updateUsageStats(userId, result.status === 'success');
 
       await page.close();
 
@@ -318,11 +315,10 @@ export class BackendService {
       const endTime = Date.now();
       const duration = endTime - startTime;
 
-      this.db.prepare(`
-        UPDATE workflows
-        SET status = ?, result = ?, duration_ms = ?, completed_at = ?
-        WHERE id = ?
-      `).run('error', JSON.stringify({ error: error.message }), duration, endTime, workflowId);
+      await this.db.execute({
+        sql: 'UPDATE workflows SET status = ?, result = ?, duration_ms = ?, completed_at = ? WHERE id = ?',
+        args: ['error', JSON.stringify({ error: error.message }), duration, endTime, workflowId]
+      });
 
       return {
         success: false,
@@ -424,8 +420,6 @@ export class BackendService {
   // ==================== BROWSER AUTH FLOW ====================
 
   async requestAuthForSite(userId, siteUrl) {
-    // User will handle auth in their own browser
-    // We just prepare the session capture
     const sessionId = nanoid();
     
     return {
@@ -452,10 +446,10 @@ export class BackendService {
     const sessionId = nanoid();
     const now = Date.now();
 
-    this.db.prepare(`
-      INSERT INTO browser_sessions (id, user_id, site_domain, session_file, created_at, last_used)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(sessionId, userId, domain, sessionFile, now, now);
+    await this.db.execute({
+      sql: 'INSERT INTO browser_sessions (id, user_id, site_domain, session_file, created_at, last_used) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [sessionId, userId, domain, sessionFile, now, now]
+    });
 
     return {
       success: true,
@@ -464,42 +458,39 @@ export class BackendService {
     };
   }
 
-  getBrowserSessions(userId) {
-    const sessions = this.db.prepare(`
-      SELECT id, site_domain, created_at, last_used
-      FROM browser_sessions
-      WHERE user_id = ?
-      ORDER BY last_used DESC
-    `).all(userId);
+  async getBrowserSessions(userId) {
+    const result = await this.db.execute({
+      sql: 'SELECT id, site_domain, created_at, last_used FROM browser_sessions WHERE user_id = ? ORDER BY last_used DESC',
+      args: [userId]
+    });
 
-    return { success: true, sessions };
+    return { success: true, sessions: result.rows };
   }
 
   // ==================== WORKFLOWS HISTORY ====================
 
-  getWorkflows(userId, limit = 50) {
-    const workflows = this.db.prepare(`
-      SELECT id, prompt, status, result, duration_ms, confidence_level, created_at, completed_at
-      FROM workflows
-      WHERE user_id = ?
-      ORDER BY created_at DESC
-      LIMIT ?
-    `).all(userId, limit);
+  async getWorkflows(userId, limit = 50) {
+    const result = await this.db.execute({
+      sql: 'SELECT id, prompt, status, result, duration_ms, confidence_level, created_at, completed_at FROM workflows WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
+      args: [userId, limit]
+    });
 
     return {
       success: true,
-      workflows: workflows.map(w => ({
+      workflows: result.rows.map(w => ({
         ...w,
         result: w.result ? JSON.parse(w.result) : null
       }))
     };
   }
 
-  getWorkflowDetails(userId, workflowId) {
-    const workflow = this.db.prepare(`
-      SELECT * FROM workflows
-      WHERE id = ? AND user_id = ?
-    `).get(workflowId, userId);
+  async getWorkflowDetails(userId, workflowId) {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM workflows WHERE id = ? AND user_id = ?',
+      args: [workflowId, userId]
+    });
+
+    const workflow = result.rows[0];
 
     if (!workflow) {
       return { success: false, message: 'Workflow not found' };
@@ -517,44 +508,39 @@ export class BackendService {
 
   // ==================== USAGE STATS ====================
 
-  updateUsageStats(userId, success) {
+  async updateUsageStats(userId, success) {
     const date = new Date().toISOString().split('T')[0];
     
-    const existing = this.db.prepare(`
-      SELECT * FROM usage_stats WHERE user_id = ? AND date = ?
-    `).get(userId, date);
+    const existing = await this.db.execute({
+      sql: 'SELECT * FROM usage_stats WHERE user_id = ? AND date = ?',
+      args: [userId, date]
+    });
 
-    if (existing) {
-      this.db.prepare(`
-        UPDATE usage_stats
-        SET workflows_count = workflows_count + 1,
-            success_count = success_count + ?
-        WHERE user_id = ? AND date = ?
-      `).run(success ? 1 : 0, userId, date);
+    if (existing.rows.length > 0) {
+      await this.db.execute({
+        sql: 'UPDATE usage_stats SET workflows_count = workflows_count + 1, success_count = success_count + ? WHERE user_id = ? AND date = ?',
+        args: [success ? 1 : 0, userId, date]
+      });
     } else {
-      this.db.prepare(`
-        INSERT INTO usage_stats (id, user_id, date, workflows_count, success_count, total_duration_ms)
-        VALUES (?, ?, ?, 1, ?, 0)
-      `).run(nanoid(), userId, date, success ? 1 : 0);
+      await this.db.execute({
+        sql: 'INSERT INTO usage_stats (id, user_id, date, workflows_count, success_count, total_duration_ms) VALUES (?, ?, ?, 1, ?, 0)',
+        args: [nanoid(), userId, date, success ? 1 : 0]
+      });
     }
   }
 
-  getUserStats(userId) {
-    const stats = this.db.prepare(`
-      SELECT
-        SUM(workflows_count) as total_workflows,
-        SUM(success_count) as total_success,
-        SUM(total_duration_ms) as total_time
-      FROM usage_stats
-      WHERE user_id = ?
-    `).get(userId);
+  async getUserStats(userId) {
+    const result = await this.db.execute({
+      sql: 'SELECT SUM(workflows_count) as total_workflows, SUM(success_count) as total_success, SUM(total_duration_ms) as total_time FROM usage_stats WHERE user_id = ?',
+      args: [userId]
+    });
 
-    const recentWorkflows = this.db.prepare(`
-      SELECT status, COUNT(*) as count
-      FROM workflows
-      WHERE user_id = ?
-      GROUP BY status
-    `).all(userId);
+    const stats = result.rows[0];
+
+    const recentResult = await this.db.execute({
+      sql: 'SELECT status, COUNT(*) as count FROM workflows WHERE user_id = ? GROUP BY status',
+      args: [userId]
+    });
 
     const successRate = stats.total_workflows > 0
       ? Math.round((stats.total_success / stats.total_workflows) * 100)
@@ -565,8 +551,8 @@ export class BackendService {
       stats: {
         totalWorkflows: stats.total_workflows || 0,
         successRate,
-        totalTimeSaved: Math.floor((stats.total_time || 0) / 1000 / 60), // minutes
-        statusBreakdown: recentWorkflows
+        totalTimeSaved: Math.floor((stats.total_time || 0) / 1000 / 60),
+        statusBreakdown: recentResult.rows
       }
     };
   }
