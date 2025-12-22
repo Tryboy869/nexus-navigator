@@ -1,0 +1,48 @@
+# Logs - CRITIQUE - NE JAMAIS COMMIT
+logs/
+*.log
+
+# Environment - CRITIQUE
+.env
+.env.local
+.env.*.local
+
+# Database - CRITIQUE
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Browser Profiles - CRITIQUE
+browser_profiles/
+
+# Dependencies
+node_modules/
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Build
+dist/
+build/
+
+# Playwright
+.playwright/
+playwright-report/
+test-results/
+
+# Temporary
+tmp/
+temp/
+*.tmp
