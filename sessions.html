@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sessions - Nexus Navigator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { 
+      margin: 0; 
+      padding: 0; 
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .mobile-header {
+      background: #1a1a24;
+      padding: 12px 16px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      color: #6b8cff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .menu-btn {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 8px;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: -100%;
+      width: 280px;
+      height: 100vh;
+      background: #1a1a24;
+      border-right: 1px solid #2a2a3a;
+      display: flex;
+      flex-direction: column;
+      transition: left 0.3s ease;
+      z-index: 1000;
+    }
+
+    .sidebar.open {
+      left: 0;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .nav-menu {
+      flex: 1;
+      padding: 20px 0;
+      overflow-y: auto;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      color: #9090a8;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-left: 3px solid transparent;
+      text-decoration: none;
+    }
+
+    .nav-item.active {
+      background: rgba(107, 140, 255, 0.15);
+      color: #6b8cff;
+      border-left-color: #6b8cff;
+    }
+
+    .user-section {
+      padding: 16px 20px;
+      border-top: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 999;
+    }
+
+    .overlay.active {
+      display: block;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .page-header {
+      margin-bottom: 20px;
+    }
+
+    .page-header h1 {
+      font-size: 24px;
+      color: #e8e8f0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .page-header p {
+      color: #9090a8;
+      font-size: 14px;
+    }
+
+    .session-item {
+      background: #1a1a24;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .session-item:hover {
+      border-color: #6b8cff;
+    }
+
+    .session-info {
+      flex: 1;
+    }
+
+    .session-domain {
+      font-weight: 600;
+      color: #e8e8f0;
+      font-size: 15px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .session-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+      color: #9090a8;
+    }
+
+    .session-meta-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-delete {
+      background: rgba(255, 85, 85, 0.2);
+      border: none;
+      color: #ff5555;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #9090a8;
+    }
+
+    .empty-state i {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    .empty-state h3 {
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+    }
+
+    .info-card {
+      background: rgba(107, 140, 255, 0.1);
+      border: 2px solid rgba(107, 140, 255, 0.3);
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    .info-card h3 {
+      color: #6b8cff;
+      font-size: 16px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-card p {
+      color: #9090a8;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (min-width: 768px) {
+      .app {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+      }
+
+      .mobile-header {
+        display: none;
+      }
+
+      .sidebar {
+        position: static;
+        left: 0;
+      }
+
+      .overlay {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="mobile-header">
+      <div class="logo">
+        <i class="fa-solid fa-compass"></i>
+        Nexus Navigator
+      </div>
+      <button class="menu-btn" id="menuBtn">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <i class="fa-solid fa-compass"></i>
+          Nexus Navigator
+        </div>
+        <button class="close-btn" id="closeBtn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="nav-menu">
+        <a href="/chat.html" class="nav-item">
+          <i class="fa-solid fa-comments"></i>
+          <span>Chat</span>
+        </a>
+        <a href="/config.html" class="nav-item">
+          <i class="fa-solid fa-gear"></i>
+          <span>Configuration</span>
+        </a>
+        <a href="/historique.html" class="nav-item">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Historique</span>
+        </a>
+        <a href="/sessions.html" class="nav-item active">
+          <i class="fa-solid fa-globe"></i>
+          <span>Sessions</span>
+        </a>
+      </div>
+
+      <div class="user-section">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div>
+            <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
+            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
+          </div>
+        </div>
+        <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <h1>
+          <i class="fa-solid fa-globe"></i>
+          Sessions Navigateur
+        </h1>
+        <p>Sessions sauvegardées pour navigation authentifiée</p>
+      </div>
+
+      <div class="info-card">
+        <h3>
+          <i class="fa-solid fa-circle-info"></i>
+          User-Managed Auth
+        </h3>
+        <p>
+          Vos sessions navigateur sont stockées localement. Lorsque vous vous connectez à un site, 
+          l'IA peut réutiliser cette session pour naviguer en votre nom. Aucun mot de passe n'est stocké.
+        </p>
+      </div>
+
+      <div id="sessionsList"></div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    if (!token) {
+      window.location.href = '/';
+    }
+
+    document.getElementById('userName').textContent = user.email?.split('@')[0] || 'User';
+    document.getElementById('userAvatar').textContent = (user.email?.[0] || 'U').toUpperCase();
+
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+
+    const menuBtn = document.getElementById('menuBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+
+    function toggleSidebar() {
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('active');
+    }
+
+    menuBtn.addEventListener('click', toggleSidebar);
+    closeBtn.addEventListener('click', toggleSidebar);
+    overlay.addEventListener('click', toggleSidebar);
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.clear();
+      window.location.href = '/';
+    });
+
+    async function loadSessions() {
+      const list = document.getElementById('sessionsList');
+      list.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><p>Chargement...</p></div>';
+
+      try {
+        const response = await fetch('/api/browser/sessions', { headers });
+        const data = await response.json();
+
+        if (!data.sessions || data.sessions.length === 0) {
+          list.innerHTML = `
+            <div class="empty-state">
+              <i class="fa-solid fa-globe"></i>
+              <h3>Aucune session</h3>
+              <p>Connectez-vous à des sites via le chat pour créer des sessions</p>
+            </div>
+          `;
+        } else {
+          list.innerHTML = data.sessions.map(s => {
+            const createdDate = new Date(s.created_at);
+            const lastUsedDate = new Date(s.last_used);
+
+            return `
+              <div class="session-item">
+                <div class="session-info">
+                  <div class="session-domain">
+                    <i class="fa-solid fa-globe"></i>
+                    ${s.site_domain}
+                  </div>
+                  <div class="session-meta">
+                    <div class="session-meta-item">
+                      <i class="fa-solid fa-calendar-plus"></i>
+                      Créée: ${createdDate.toLocaleDateString('fr-FR')}
+                    </div>
+                    <div class="session-meta-item">
+                      <i class="fa-solid fa-clock"></i>
+                      Utilisée: ${lastUsedDate.toLocaleDateString('fr-FR')}
+                    </div>
+                  </div>
+                </div>
+                <button class="btn-delete" onclick="deleteSession('${s.id}', '${s.site_domain}')">
+                  <i class="fa-solid fa-trash"></i>
+                  Supprimer
+                </button>
+              </div>
+            `;
+          }).join('');
+        }
+      } catch (error) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <h3>Erreur de chargement</h3>
+            <p>${error.message}</p>
+          </div>
+        `;
+      }
+    }
+
+    async function deleteSession(sessionId, domain) {
+      if (!confirm(`Supprimer la session pour ${domain} ?`)) return;
+
+      try {
+        const response = await fetch(`/api/browser/sessions/${sessionId}`, {
+          method: 'DELETE',
+          headers
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          alert('Session supprimée');
+          loadSessions();
+        } else {
+          alert('Erreur: ' + (data.message || 'Suppression échouée'));
+        }
+      } catch (error) {
+        alert('Erreur: ' + error.message);
+      }
+    }
+
+    window.deleteSession = deleteSession;
+
+    loadSessions();
+  </script>
+</body>
+</html>
