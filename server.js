@@ -1,4 +1,4 @@
-// server.js - NEXUS NAVIGATOR - Backend avec Turso Database
+// server.js - NEXUS NAVIGATOR - Backend avec Turso Database + Deception Engine
 import { createClient } from '@libsql/client';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -11,11 +11,426 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// ============================================
+// NEXUS DECEPTION ENGINE
+// ============================================
+
+class NexusDeceptionEngine {
+  constructor() {
+    this.textStream = [];
+    this.browser = null;
+  }
+
+  async initBrowser() {
+    if (!this.browser) {
+      this.browser = await chromium.launch({
+        headless: process.env.BROWSER_HEADLESS === 'true',
+        args: ['--no-sandbox', '--disable-setuid-sandbox']
+      });
+    }
+    return this.browser;
+  }
+
+  async deceiveAndCapture(url, options = {}) {
+    const { timeout = 30000 } = options;
+    await this.initBrowser();
+    
+    const context = await this.browser.newContext({
+      viewport: { width: 1920, height: 1080 },
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    });
+
+    const page = await context.newPage();
+    this.textStream = [];
+
+    try {
+      // Setup deception layers
+      await this.setupResourceInterception(page);
+      await this.setupRenderingDeception(page);
+      await this.setupTextCapture(page);
+
+      console.log('[Deception] 🎭 Site thinks: "Loading normally..."');
+
+      await page.goto(url, {
+        waitUntil: 'networkidle',
+        timeout
+      });
+
+      await page.waitForTimeout(2000);
+
+      console.log('[Deception] ✅ Site thinks: "Fully rendered!"');
+      console.log('[Deception] 📝 Reality: Captured in text mode');
+
+      const structure = await this.extractStructure(page);
+      await context.close();
+
+      const lmdom = this.buildLMDOM(structure);
+
+      return {
+        success: true,
+        url: structure.url,
+        lmdom,
+        structure,
+        page,
+        stats: {
+          navigationLinks: structure.navigation.length,
+          contentSections: structure.mainContent.length,
+          forms: structure.forms.length,
+          totalElements: structure.interactive.length,
+          tokens: Math.ceil(lmdom.length / 4),
+          deceptionMode: 'full'
+        }
+      };
+
+    } catch (error) {
+      await context.close();
+      throw error;
+    }
+  }
+
+  async setupResourceInterception(page) {
+    await page.route('**/*', (route) => {
+      const resourceType = route.request().resourceType();
+      const url = route.request().url();
+
+      // Block images (90% bandwidth saved)
+      if (resourceType === 'image') {
+        route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
+        });
+        return;
+      }
+
+      // Block CSS (faster rendering)
+      if (resourceType === 'stylesheet') {
+        route.fulfill({
+          status: 200,
+          contentType: 'text/css',
+          body: '/* Intercepted */'
+        });
+        return;
+      }
+
+      // Block fonts
+      if (resourceType === 'font') {
+        route.abort('blockedbyclient');
+        return;
+      }
+
+      // Block tracking
+      if (url.includes('analytics') || url.includes('tracking') || url.includes('ads')) {
+        route.abort('blockedbyclient');
+        return;
+      }
+
+      route.continue();
+    });
+  }
+
+  async setupRenderingDeception(page) {
+    await page.addInitScript(() => {
+      // Fake visibility
+      Object.defineProperty(document, 'hidden', {
+        get: () => false
+      });
+
+      Object.defineProperty(document, 'visibilityState', {
+        get: () => 'visible'
+      });
+
+      // Fake requestAnimationFrame
+      let rafId = 0;
+      window.requestAnimationFrame = (callback) => {
+        setTimeout(() => callback(performance.now()), 16);
+        return ++rafId;
+      };
+
+      // Fake IntersectionObserver (triggers lazy loading)
+      window.IntersectionObserver = class FakeIntersectionObserver {
+        constructor(callback) {
+          this.callback = callback;
+        }
+        observe(element) {
+          setTimeout(() => {
+            this.callback([{
+              isIntersecting: true,
+              intersectionRatio: 1,
+              target: element
+            }]);
+          }, 0);
+        }
+        unobserve() {}
+        disconnect() {}
+      };
+
+      // Fake ResizeObserver
+      window.ResizeObserver = class FakeResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+  }
+
+  async setupTextCapture(page) {
+    page.on('console', msg => {
+      if (msg.text().startsWith('[Text]')) {
+        this.textStream.push(msg.text());
+      }
+    });
+
+    await page.addInitScript(() => {
+      const observer = new MutationObserver((mutations) => {
+        mutations.forEach(mutation => {
+          mutation.addedNodes.forEach(node => {
+            if (node.nodeType === 1) {
+              const text = node.textContent?.trim();
+              if (text && text.length > 0) {
+                console.log('[Text]', text.substring(0, 100));
+              }
+            }
+          });
+        });
+      });
+
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true
+      });
+    });
+  }
+
+  async extractStructure(page) {
+    return await page.evaluate(() => {
+      function getText(el) {
+        if (!el) return '';
+        try {
+          return el.innerText?.trim() || el.textContent?.trim() || '';
+        } catch {
+          return '';
+        }
+      }
+
+      function getId(el, prefix = 'elem') {
+        if (el.id) return el.id;
+        const tag = el.tagName.toLowerCase();
+        const index = Array.from(document.querySelectorAll(tag)).indexOf(el);
+        return `${prefix}-${tag}-${index}`;
+      }
+
+      const navigation = [];
+      document.querySelectorAll('nav, [role="navigation"], header').forEach(nav => {
+        nav.querySelectorAll('a[href]').forEach((a, i) => {
+          const text = getText(a);
+          if (text && text.length < 100) {
+            navigation.push({
+              text,
+              href: a.href,
+              id: getId(a, 'nav')
+            });
+          }
+        });
+      });
+
+      const mainContent = [];
+      const main = document.querySelector('main, [role="main"], article');
+      if (main) {
+        main.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h, i) => {
+          if (i < 15) {
+            const title = getText(h);
+            const level = parseInt(h.tagName[1]);
+            
+            let content = '';
+            let sibling = h.nextElementSibling;
+            let count = 0;
+            
+            while (sibling && !sibling.matches('h1,h2,h3,h4,h5,h6') && count < 5) {
+              const text = getText(sibling);
+              if (text) content += text + '\n';
+              sibling = sibling.nextElementSibling;
+              count++;
+            }
+
+            if (title) {
+              mainContent.push({
+                level,
+                title: title.substring(0, 200),
+                content: content.trim().substring(0, 800),
+                id: getId(h, 'section')
+              });
+            }
+          }
+        });
+      }
+
+      const forms = [];
+      document.querySelectorAll('form').forEach((form, i) => {
+        if (i < 5) {
+          const fields = [];
+          form.querySelectorAll('input, select, textarea').forEach(field => {
+            if (field.type !== 'hidden') {
+              const label = form.querySelector(`label[for="${field.id}"]`);
+              fields.push({
+                type: field.type || field.tagName.toLowerCase(),
+                name: field.name || '',
+                label: label ? getText(label) : (field.placeholder || field.name || ''),
+                required: field.required,
+                id: getId(field, 'field')
+              });
+            }
+          });
+
+          if (fields.length > 0) {
+            const submitBtn = form.querySelector('[type="submit"], button');
+            forms.push({
+              id: getId(form, 'form'),
+              action: form.action || window.location.href,
+              method: form.method?.toUpperCase() || 'GET',
+              fields,
+              submitLabel: submitBtn ? getText(submitBtn) : 'Submit'
+            });
+          }
+        }
+      });
+
+      const interactive = [];
+      document.querySelectorAll('a[href]').forEach((a, i) => {
+        if (i < 40) {
+          const text = getText(a);
+          const isNav = a.closest('nav, [role="navigation"], header');
+          if (text && !isNav && text.length < 100) {
+            interactive.push({
+              type: 'link',
+              text,
+              href: a.href,
+              id: getId(a, 'link')
+            });
+          }
+        }
+      });
+
+      document.querySelectorAll('button, [role="button"]').forEach((btn, i) => {
+        if (i < 25) {
+          const text = getText(btn);
+          if (text && !btn.closest('form')) {
+            interactive.push({
+              type: 'button',
+              text: text.substring(0, 100),
+              id: getId(btn, 'btn')
+            });
+          }
+        }
+      });
+
+      return {
+        title: document.title || 'Untitled',
+        url: window.location.href,
+        navigation: navigation.slice(0, 25),
+        mainContent: mainContent.slice(0, 15),
+        forms: forms.slice(0, 5),
+        interactive: interactive.slice(0, 50),
+        metadata: {
+          hasAuth: !!document.querySelector('[type="password"]'),
+          language: document.documentElement.lang || 'unknown',
+          description: document.querySelector('meta[name="description"]')?.content || ''
+        }
+      };
+    });
+  }
+
+  buildLMDOM(structure) {
+    let output = `# ${structure.title}\n\n`;
+
+    output += `## META\n`;
+    output += `- URL: ${structure.url}\n`;
+    output += `- Auth Required: ${structure.metadata.hasAuth ? 'yes' : 'no'}\n`;
+    output += `- Language: ${structure.metadata.language}\n`;
+    if (structure.metadata.description) {
+      output += `- Description: ${structure.metadata.description}\n`;
+    }
+    output += `\n`;
+
+    if (structure.navigation.length > 0) {
+      output += `## NAVIGATION\n`;
+      structure.navigation.forEach(link => {
+        output += `- [${link.text}](${link.href}) \`id="${link.id}"\`\n`;
+      });
+      output += `\n`;
+    }
+
+    if (structure.mainContent.length > 0) {
+      output += `## MAIN CONTENT\n\n`;
+      structure.mainContent.forEach(section => {
+        const prefix = '#'.repeat(Math.min(section.level + 1, 6));
+        output += `${prefix} ${section.title}\n`;
+        if (section.content) {
+          output += `${section.content}\n`;
+        }
+        output += `\n`;
+      });
+    }
+
+    if (structure.forms.length > 0) {
+      output += `## FORMS\n\n`;
+      structure.forms.forEach((form, idx) => {
+        output += `### Form ${idx + 1}: \`id="${form.id}"\`\n`;
+        output += `- Action: ${form.action}\n`;
+        output += `- Method: ${form.method}\n`;
+        output += `- Fields:\n`;
+        form.fields.forEach(field => {
+          const req = field.required ? ' (required)' : '';
+          output += `  - ${field.label}: ${field.type}${req} \`id="${field.id}"\`\n`;
+        });
+        output += `- Submit: [${form.submitLabel}]\n\n`;
+      });
+    }
+
+    if (structure.interactive.length > 0) {
+      output += `## INTERACTIVE ELEMENTS\n`;
+      const links = structure.interactive.filter(e => e.type === 'link');
+      const buttons = structure.interactive.filter(e => e.type === 'button');
+      
+      if (links.length > 0) {
+        output += `\n### Links\n`;
+        links.forEach(link => {
+          output += `- [${link.text}](${link.href}) \`id="${link.id}"\`\n`;
+        });
+      }
+      
+      if (buttons.length > 0) {
+        output += `\n### Buttons\n`;
+        buttons.forEach(btn => {
+          output += `- [${btn.text}] \`id="${btn.id}"\`\n`;
+        });
+      }
+      output += `\n`;
+    }
+
+    output += `---\n*Captured by Nexus Navigator with Deception Layer*\n`;
+
+    return output;
+  }
+
+  async close() {
+    if (this.browser) {
+      await this.browser.close();
+      this.browser = null;
+    }
+  }
+}
+
+// ============================================
+// BACKEND SERVICE
+// ============================================
+
 export class BackendService {
   constructor() {
     this.db = null;
-    this.browsers = new Map(); // userId -> browser context
-    this.activeSessions = new Map(); // userId -> session data
+    this.deceptionEngine = new NexusDeceptionEngine();
+    this.browsers = new Map(); // userId -> browser context (for persistent sessions)
+    this.activeSessions = new Map();
   }
 
   async init() {
@@ -27,13 +442,7 @@ export class BackendService {
     
     await this.initTables();
     console.log('[Backend] Turso Database connected');
-
-    // Init browser profiles directory
-    const profilesDir = path.join(__dirname, 'browser_profiles');
-    if (!fs.existsSync(profilesDir)) {
-      fs.mkdirSync(profilesDir, { recursive: true });
-    }
-    console.log('[Backend] Browser profiles directory ready');
+    console.log('[Backend] 🎭 Deception Engine initialized');
   }
 
   async initTables() {
@@ -418,90 +827,97 @@ export class BackendService {
   }
 
   async runAIWorkflow(page, prompt, provider) {
-    // Parse prompt to determine action
+    // Use Deception Engine for all navigation
     const steps = [];
-    
-    // Simple routing logic (will be enhanced with AI)
     const lowerPrompt = prompt.toLowerCase();
     
-    if (lowerPrompt.includes('github') || lowerPrompt.includes('sign in')) {
-      steps.push({ action: 'navigate', url: 'https://github.com', timestamp: Date.now() });
-      await page.goto('https://github.com', { waitUntil: 'domcontentloaded', timeout: 30000 });
-      
-      steps.push({ action: 'wait', selector: 'a[href="/login"]', timestamp: Date.now() });
-      await page.waitForSelector('a[href="/login"]', { timeout: 10000 });
-      
-      const loginLink = await page.$('a[href="/login"]');
-      const href = await loginLink.getAttribute('href');
-      
-      return {
-        status: 'success',
-        data: {
-          message: 'Found GitHub Sign In link',
-          url: `https://github.com${href}`,
-          needsAuth: true
-        },
-        steps,
-        confidence: 'HIGH'
-      };
+    // Extract URL if present
+    const urlMatch = prompt.match(/https?:\/\/[^\s]+/);
+    let targetUrl = null;
+    
+    if (lowerPrompt.includes('github')) {
+      targetUrl = 'https://github.com';
+    } else if (lowerPrompt.includes('google')) {
+      targetUrl = 'https://www.google.com';
+    } else if (lowerPrompt.includes('stack overflow')) {
+      targetUrl = 'https://stackoverflow.com';
+    } else if (urlMatch) {
+      targetUrl = urlMatch[0];
     }
     
-    if (lowerPrompt.includes('google') || lowerPrompt.includes('search')) {
-      const searchQuery = prompt.replace(/google|search|on|for/gi, '').trim();
+    if (!targetUrl) {
+      return {
+        status: 'partial',
+        data: {
+          message: 'Please provide a URL or website name',
+          suggestion: 'Try: "Go to GitHub" or "Search Python on Google"'
+        },
+        steps,
+        confidence: 'LOW'
+      };
+    }
+
+    try {
+      steps.push({ action: 'deception_navigate', url: targetUrl, timestamp: Date.now() });
       
-      steps.push({ action: 'navigate', url: 'https://www.google.com', timestamp: Date.now() });
-      await page.goto('https://www.google.com', { waitUntil: 'domcontentloaded', timeout: 30000 });
+      // Use Deception Engine
+      const deceptionResult = await this.deceptionEngine.deceiveAndCapture(targetUrl);
       
-      steps.push({ action: 'fill', selector: 'textarea[name="q"]', value: searchQuery, timestamp: Date.now() });
-      await page.fill('textarea[name="q"]', searchQuery);
+      steps.push({ action: 'extract_structure', elements: deceptionResult.stats.totalElements, timestamp: Date.now() });
       
-      steps.push({ action: 'press', key: 'Enter', timestamp: Date.now() });
-      await page.press('textarea[name="q"]', 'Enter');
+      // Analyze what user wants
+      let responseData = {
+        message: `Navigated to ${targetUrl} using Deception Layer`,
+        url: deceptionResult.url,
+        pageTitle: deceptionResult.structure.title,
+        lmdom: deceptionResult.lmdom,
+        stats: deceptionResult.stats
+      };
       
-      await page.waitForLoadState('domcontentloaded');
+      // Search query handling
+      if (lowerPrompt.includes('search') || lowerPrompt.includes('find')) {
+        const searchQuery = prompt.replace(/google|search|on|for|find/gi, '').trim();
+        responseData.message = `Loaded ${targetUrl} - Ready to search for "${searchQuery}"`;
+        responseData.searchQuery = searchQuery;
+      }
       
-      const results = await page.$$eval('h3', els => els.slice(0, 5).map(el => el.textContent));
+      // Login/Sign in detection
+      if (lowerPrompt.includes('sign in') || lowerPrompt.includes('login')) {
+        const loginForm = deceptionResult.structure.forms.find(f => 
+          f.fields.some(field => field.type === 'password')
+        );
+        
+        if (loginForm) {
+          responseData.message = 'Found login form';
+          responseData.loginForm = loginForm;
+          responseData.needsAuth = true;
+        }
+      }
+      
+      // Navigation links
+      if (lowerPrompt.includes('link') || lowerPrompt.includes('find')) {
+        responseData.navigation = deceptionResult.structure.navigation;
+        responseData.links = deceptionResult.structure.interactive.filter(e => e.type === 'link');
+      }
       
       return {
         status: 'success',
-        data: {
-          message: `Found ${results.length} results for "${searchQuery}"`,
-          results,
-          url: page.url()
-        },
+        data: responseData,
         steps,
         confidence: 'HIGH'
       };
-    }
-
-    // Default: just navigate to URL if detected
-    const urlMatch = prompt.match(/https?:\/\/[^\s]+/);
-    if (urlMatch) {
-      const url = urlMatch[0];
-      steps.push({ action: 'navigate', url, timestamp: Date.now() });
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       
+    } catch (error) {
       return {
-        status: 'success',
+        status: 'error',
         data: {
-          message: `Navigated to ${url}`,
-          url: page.url(),
-          title: await page.title()
+          message: 'Navigation failed: ' + error.message,
+          error: error.message
         },
         steps,
-        confidence: 'MEDIUM'
+        confidence: 'LOW'
       };
     }
-
-    return {
-      status: 'partial',
-      data: {
-        message: 'I need more information to complete this task',
-        suggestion: 'Please provide a URL or more specific instructions'
-      },
-      steps,
-      confidence: 'LOW'
-    };
   }
 
   // ==================== BROWSER AUTH FLOW ====================
