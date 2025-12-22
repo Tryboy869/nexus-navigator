@@ -190,7 +190,7 @@ export class BackendService {
 
     await this.db.execute({
       sql: 'INSERT INTO api_providers (id, user_id, provider, api_key, api_endpoint, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      args: [id, userId, provider, apiKey, apiEndpoint, model, now]
+      args: [id, userId, provider, apiKey, apiEndpoint || null, model || null, now]
     });
 
     return { success: true, providerId: id };
@@ -221,6 +221,93 @@ export class BackendService {
     });
 
     return { success: true };
+  }
+
+  async fetchAvailableModels(provider, apiKey, apiEndpoint) {
+    try {
+      // Groq
+      if (provider === 'groq') {
+        const response = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+        
+        if (!response.ok) {
+          throw new Error('Invalid API key or connection failed');
+        }
+        
+        const data = await response.json();
+        return {
+          success: true,
+          models: data.data.map(m => ({
+            id: m.id,
+            name: m.id,
+            description: m.owned_by || 'Groq model'
+          }))
+        };
+      }
+      
+      // OpenAI
+      if (provider === 'openai') {
+        const response = await fetch('https://api.openai.com/v1/models', {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+        
+        if (!response.ok) {
+          throw new Error('Invalid API key or connection failed');
+        }
+        
+        const data = await response.json();
+        const gptModels = data.data.filter(m => m.id.includes('gpt'));
+        
+        return {
+          success: true,
+          models: gptModels.map(m => ({
+            id: m.id,
+            name: m.id,
+            description: 'OpenAI model'
+          }))
+        };
+      }
+      
+      // Anthropic
+      if (provider === 'anthropic') {
+        // Anthropic n'a pas d'endpoint /models, on retourne les modèles connus
+        return {
+          success: true,
+          models: [
+            { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', description: 'Most intelligent model' },
+            { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', description: 'Fastest model' },
+            { id: 'claude-3-opus-20240229', name: 'Claude 3 Opus', description: 'Previous flagship model' }
+          ]
+        };
+      }
+      
+      // Custom endpoint
+      if (apiEndpoint) {
+        const response = await fetch(`${apiEndpoint}/models`, {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+        
+        if (!response.ok) {
+          throw new Error('Could not fetch models from custom endpoint');
+        }
+        
+        const data = await response.json();
+        return {
+          success: true,
+          models: data.data ? data.data.map(m => ({
+            id: m.id,
+            name: m.id,
+            description: m.owned_by || 'Custom model'
+          })) : []
+        };
+      }
+      
+      return { success: false, message: 'Unknown provider' };
+      
+    } catch (error) {
+      return { success: false, message: error.message };
+    }
   }
 
   // ==================== BROWSER MANAGEMENT ====================
