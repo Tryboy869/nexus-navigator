@@ -177,6 +177,7 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      min-height: 0;
     }
     
     .messages {
@@ -186,6 +187,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      min-height: 0;
     }
     
     .message {
@@ -338,9 +340,11 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       padding: 20px;
       text-align: center;
+      overflow-y: auto;
+      min-height: 0;
     }
     
     .welcome-screen h2 {
@@ -665,17 +669,27 @@
               <option value="groq">Groq (Gratuit)</option>
               <option value="openai">OpenAI</option>
               <option value="anthropic">Anthropic</option>
+              <option value="custom">Custom Endpoint</option>
             </select>
           </div>
           <div class="form-group">
             <label>API Key</label>
             <input type="password" id="apiKey" placeholder="sk-...">
           </div>
-          <div class="form-group">
-            <label>Model</label>
-            <input type="text" id="model" placeholder="llama-3.3-70b-versatile">
+          <div class="form-group" id="customEndpointGroup" style="display: none;">
+            <label>API Endpoint (Custom)</label>
+            <input type="text" id="apiEndpoint" placeholder="https://api.example.com/v1">
           </div>
-          <button class="btn-primary" onclick="saveProvider()">Sauvegarder</button>
+          <button class="btn-primary" onclick="fetchModels()" style="margin-bottom: 16px;">
+            Fetch Available Models
+          </button>
+          <div class="form-group" id="modelSelectGroup" style="display: none;">
+            <label>Select Model</label>
+            <select id="modelSelect">
+              <option value="">-- Select a model --</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="saveProvider()">Save Provider</button>
         </div>
         
         <div class="config-card">
@@ -757,7 +771,12 @@
       document.getElementById('promptInput').value = text;
       document.getElementById('welcomeScreen').style.display = 'none';
       document.getElementById('messages').style.display = 'flex';
-      document.getElementById('promptInput').focus();
+      
+      // Scroll to input on mobile
+      setTimeout(() => {
+        document.getElementById('promptInput').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        document.getElementById('promptInput').focus();
+      }, 100);
     }
     
     async function sendMessage() {
