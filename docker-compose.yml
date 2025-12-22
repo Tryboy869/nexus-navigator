@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  nexus-navigator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexus-navigator
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - JWT_SECRET=${JWT_SECRET}
+      - ADMIN_KEY=${ADMIN_KEY}
+      - BROWSER_HEADLESS=true
+      - BROWSER_TIMEOUT=30000
+      - DATABASE_PATH=/app/data/nexus.db
+    volumes:
+      # Mount code for hot reload (dev only)
+      - ./api.js:/app/api.js
+      - ./server.js:/app/server.js
+      - ./index.html:/app/index.html
+      - ./dashboard.html:/app/dashboard.html
+      - ./admin.html:/app/admin.html
+      # Persist data
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./browser_profiles:/app/browser_profiles
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
