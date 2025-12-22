@@ -2,26 +2,36 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Dashboard - Nexus Navigator</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * { 
+      margin: 0; 
+      padding: 0; 
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
     
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: #0a0a0f;
       color: #e8e8f0;
-      height: 100vh;
-      overflow: hidden;
     }
     
     .dashboard {
       display: flex;
       flex-direction: column;
       height: 100vh;
+      height: 100dvh;
     }
     
+    /* MOBILE HEADER - Always visible */
     .mobile-header {
       background: #1a1a24;
       padding: 12px 16px;
@@ -29,6 +39,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-shrink: 0;
     }
     
     .logo {
@@ -49,6 +60,7 @@
       padding: 8px;
     }
     
+    /* SIDEBAR */
     .sidebar {
       position: fixed;
       top: 0;
@@ -101,10 +113,6 @@
       border-left: 3px solid transparent;
     }
     
-    .nav-item:active {
-      background: rgba(107, 140, 255, 0.2);
-    }
-    
     .nav-item.active {
       background: rgba(107, 140, 255, 0.15);
       color: #6b8cff;
@@ -153,19 +161,12 @@
       display: block;
     }
     
+    /* MAIN CONTENT */
     .main-content {
       flex: 1;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
-      position: relative;
-    }
-    
-    .mobile-header {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: #1a1a24;
+      min-height: 0;
     }
     
     .status-badge {
@@ -180,11 +181,11 @@
       color: #70d6a3;
     }
     
+    /* CHAT CONTAINER */
     .chat-container {
       flex: 1;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
       min-height: 0;
     }
     
@@ -195,7 +196,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
-      min-height: 0;
+      -webkit-overflow-scrolling: touch;
     }
     
     .message {
@@ -266,35 +267,13 @@
       word-wrap: break-word;
     }
     
-    .workflow-result {
-      margin-top: 10px;
-      padding: 10px;
-      background: rgba(107, 140, 255, 0.1);
-      border-radius: 8px;
-      border-left: 3px solid #6b8cff;
-      font-size: 13px;
-    }
-    
-    .workflow-result .label {
-      font-size: 11px;
-      color: #9090a8;
-      margin-bottom: 4px;
-    }
-    
-    .workflow-result .value {
-      color: #6b8cff;
-      font-weight: 500;
-      word-break: break-all;
-    }
-    
+    /* INPUT CONTAINER - Fixed at bottom */
     .input-container {
       padding: 12px 16px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
       border-top: 1px solid #2a2a3a;
       background: #1a1a24;
-      padding-bottom: max(12px, env(safe-area-inset-bottom));
-      position: sticky;
-      bottom: 0;
-      z-index: 50;
+      flex-shrink: 0;
     }
     
     .input-wrapper {
@@ -315,7 +294,6 @@
       font-family: inherit;
       max-height: 120px;
       min-height: 44px;
-      transition: all 0.2s;
     }
     
     .input-field:focus {
@@ -334,18 +312,14 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.2s;
       flex-shrink: 0;
-    }
-    
-    .send-btn:active:not(:disabled) {
-      transform: scale(0.95);
     }
     
     .send-btn:disabled {
       opacity: 0.5;
     }
     
+    /* WELCOME SCREEN */
     .welcome-screen {
       flex: 1;
       display: flex;
@@ -353,9 +327,9 @@
       align-items: center;
       justify-content: flex-start;
       padding: 20px;
+      padding-top: 40px;
       text-align: center;
       overflow-y: auto;
-      min-height: 0;
     }
     
     .welcome-screen h2 {
@@ -384,14 +358,8 @@
       padding: 16px;
       border-radius: 12px;
       cursor: pointer;
-      transition: all 0.2s;
       border: 2px solid transparent;
       text-align: left;
-    }
-    
-    .example-card:active {
-      border-color: #6b8cff;
-      transform: scale(0.98);
     }
     
     .example-icon {
@@ -405,6 +373,7 @@
       line-height: 1.5;
     }
     
+    /* CONFIG SECTION */
     .config-section {
       flex: 1;
       padding: 16px;
@@ -461,29 +430,12 @@
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s;
       font-size: 15px;
+      margin-bottom: 12px;
     }
     
-    .btn-primary:active {
-      transform: scale(0.98);
-    }
-    
-    .list-item {
-      padding: 14px;
-      background: #0a0a0f;
-      border-radius: 8px;
-      margin-bottom: 10px;
-    }
-    
-    .list-item strong {
-      display: block;
-      margin-bottom: 4px;
-    }
-    
-    .list-item .meta {
-      color: #9090a8;
-      font-size: 13px;
+    .btn-primary:disabled {
+      opacity: 0.5;
     }
     
     @media (min-width: 768px) {
@@ -504,71 +456,6 @@
       .overlay {
         display: none !important;
       }
-      
-      .input-container {
-        padding: 20px 30px;
-        padding-bottom: 20px;
-      }
-      
-      .messages {
-        padding: 30px;
-        gap: 20px;
-      }
-      
-      .message {
-        gap: 12px;
-        max-width: 800px;
-      }
-      
-      .message-avatar {
-        width: 36px;
-        height: 36px;
-        font-size: 16px;
-      }
-      
-      .message-content {
-        padding: 16px;
-        max-width: calc(100% - 48px);
-      }
-      
-      .input-container {
-        padding: 20px 30px;
-      }
-      
-      .input-wrapper {
-        gap: 12px;
-      }
-      
-      .send-btn {
-        width: 48px;
-        height: 48px;
-      }
-      
-      .welcome-screen h2 {
-        font-size: 32px;
-        margin-bottom: 16px;
-      }
-      
-      .welcome-screen p {
-        font-size: 16px;
-        margin-bottom: 40px;
-      }
-      
-      .examples {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 16px;
-        max-width: 800px;
-      }
-      
-      .config-section {
-        padding: 30px;
-      }
-      
-      .config-card {
-        padding: 24px;
-        margin-bottom: 20px;
-      }
     }
   </style>
 </head>
@@ -584,13 +471,13 @@
           <i class="fa-solid fa-circle"></i>
           En ligne
         </span>
-        <button class="menu-btn" onclick="toggleSidebar()">
+        <button class="menu-btn" id="menuBtn">
           <i class="fa-solid fa-bars"></i>
         </button>
       </div>
     </div>
     
-    <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+    <div class="overlay" id="overlay"></div>
     
     <div class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -598,27 +485,23 @@
           <i class="fa-solid fa-compass"></i>
           Nexus Navigator
         </div>
-        <button class="close-btn" onclick="toggleSidebar()">
+        <button class="close-btn" id="closeBtn">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
       
       <div class="nav-menu">
-        <div class="nav-item active" data-view="chat" onclick="switchView('chat')">
+        <div class="nav-item active" data-view="chat">
           <i class="fa-solid fa-comments"></i>
           <span>Chat</span>
         </div>
-        <div class="nav-item" data-view="history" onclick="switchView('history')">
+        <div class="nav-item" data-view="history">
           <i class="fa-solid fa-clock-rotate-left"></i>
           <span>Historique</span>
         </div>
-        <div class="nav-item" data-view="config" onclick="switchView('config')">
+        <div class="nav-item" data-view="config">
           <i class="fa-solid fa-gear"></i>
           <span>Configuration</span>
-        </div>
-        <div class="nav-item" data-view="sessions" onclick="switchView('sessions')">
-          <i class="fa-solid fa-shield-halved"></i>
-          <span>Sessions</span>
         </div>
       </div>
       
@@ -630,7 +513,7 @@
             <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
           </div>
         </div>
-        <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" onclick="logout()">
+        <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
           <i class="fa-solid fa-right-from-bracket"></i>
         </button>
       </div>
@@ -640,28 +523,22 @@
       <div id="chatView" class="chat-container">
         <div class="welcome-screen" id="welcomeScreen">
           <h2>Que puis-je faire pour vous ?</h2>
-          <p>Demandez-moi de naviguer sur le web, rechercher des informations, ou automatiser des tâches</p>
+          <p>Demandez-moi de naviguer sur le web</p>
           
           <div class="examples">
-            <div class="example-card" onclick="useExample('Va sur GitHub et trouve le lien Sign In')">
-              <div class="example-icon">
-                <i class="fa-brands fa-github"></i>
-              </div>
+            <div class="example-card" data-example="Va sur GitHub et trouve le lien Sign In">
+              <div class="example-icon"><i class="fa-brands fa-github"></i></div>
               <div class="example-text">Va sur GitHub et trouve le lien Sign In</div>
             </div>
             
-            <div class="example-card" onclick="useExample('Recherche Python tutorials sur Google')">
-              <div class="example-icon">
-                <i class="fa-brands fa-google"></i>
-              </div>
+            <div class="example-card" data-example="Recherche Python tutorials sur Google">
+              <div class="example-icon"><i class="fa-brands fa-google"></i></div>
               <div class="example-text">Recherche Python tutorials sur Google</div>
             </div>
             
-            <div class="example-card" onclick="useExample('Va sur Stack Overflow et cherche des questions React')">
-              <div class="example-icon">
-                <i class="fa-brands fa-stack-overflow"></i>
-              </div>
-              <div class="example-text">Va sur Stack Overflow et cherche des questions React</div>
+            <div class="example-card" data-example="Va sur Stack Overflow">
+              <div class="example-icon"><i class="fa-brands fa-stack-overflow"></i></div>
+              <div class="example-text">Va sur Stack Overflow</div>
             </div>
           </div>
         </div>
@@ -678,46 +555,30 @@
       
       <div id="configView" class="config-section" style="display: none;">
         <div class="config-card">
-          <h3>Configuration API Provider (BYOK)</h3>
+          <h3>Configuration API Provider</h3>
           <div class="form-group">
             <label>Provider</label>
             <select id="providerSelect">
               <option value="groq">Groq (Gratuit)</option>
               <option value="openai">OpenAI</option>
               <option value="anthropic">Anthropic</option>
-              <option value="custom">Custom Endpoint</option>
             </select>
           </div>
           <div class="form-group">
             <label>API Key</label>
             <input type="password" id="apiKey" placeholder="sk-...">
           </div>
-          <div class="form-group" id="customEndpointGroup" style="display: none;">
-            <label>API Endpoint (Custom)</label>
-            <input type="text" id="apiEndpoint" placeholder="https://api.example.com/v1">
+          <button class="btn-primary" id="fetchBtn">Fetch Models</button>
+          <div class="form-group" id="modelGroup" style="display: none;">
+            <label>Model</label>
+            <select id="modelSelect"></select>
           </div>
-          <button class="btn-primary" id="fetchModelsBtn">
-            Fetch Available Models
-          </button>
-          <div class="form-group" id="modelSelectGroup" style="display: none;">
-            <label>Select Model</label>
-            <select id="modelSelect">
-              <option value="">-- Select a model --</option>
-            </select>
-          </div>
-          <button class="btn-primary" id="saveProviderBtn">Save Provider</button>
+          <button class="btn-primary" id="saveBtn">Save Provider</button>
         </div>
         
         <div class="config-card">
           <h3>Providers configurés</h3>
           <div id="providersList">Chargement...</div>
-        </div>
-      </div>
-      
-      <div id="sessionsView" class="config-section" style="display: none;">
-        <div class="config-card">
-          <h3>Sessions navigateur sauvegardées</h3>
-          <div id="sessionsList">Chargement...</div>
         </div>
       </div>
       
@@ -729,7 +590,7 @@
             placeholder="Demandez-moi quelque chose..."
             rows="1"
           ></textarea>
-          <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+          <button class="send-btn" id="sendBtn">
             <i class="fa-solid fa-paper-plane"></i>
           </button>
         </div>
@@ -753,47 +614,68 @@
       'Content-Type': 'application/json'
     };
     
+    // Sidebar toggle
+    const menuBtn = document.getElementById('menuBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    
     function toggleSidebar() {
-      const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('overlay');
       sidebar.classList.toggle('open');
       overlay.classList.toggle('active');
     }
     
-    function logout() {
+    menuBtn.addEventListener('click', toggleSidebar);
+    closeBtn.addEventListener('click', toggleSidebar);
+    overlay.addEventListener('click', toggleSidebar);
+    
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
       localStorage.clear();
       window.location.href = '/';
-    }
+    });
     
-    function switchView(view) {
-      document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-      document.querySelector(`[data-view="${view}"]`).classList.add('active');
-      
-      document.getElementById('chatView').style.display = view === 'chat' ? 'flex' : 'none';
-      document.getElementById('historyView').style.display = view === 'history' ? 'block' : 'none';
-      document.getElementById('configView').style.display = view === 'config' ? 'block' : 'none';
-      document.getElementById('sessionsView').style.display = view === 'sessions' ? 'block' : 'none';
-      
-      if (view === 'history') loadHistory();
-      if (view === 'config') loadProviders();
-      if (view === 'sessions') loadSessions();
-      
-      if (window.innerWidth < 768) {
-        toggleSidebar();
-      }
-    }
+    // View switching
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const view = item.dataset.view;
+        if (!view) return;
+        
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+        
+        document.getElementById('chatView').style.display = view === 'chat' ? 'flex' : 'none';
+        document.getElementById('historyView').style.display = view === 'history' ? 'block' : 'none';
+        document.getElementById('configView').style.display = view === 'config' ? 'block' : 'none';
+        
+        if (view === 'history') loadHistory();
+        if (view === 'config') loadProviders();
+        
+        if (window.innerWidth < 768) {
+          toggleSidebar();
+        }
+      });
+    });
     
-    function useExample(text) {
-      document.getElementById('promptInput').value = text;
-      document.getElementById('welcomeScreen').style.display = 'none';
-      document.getElementById('messages').style.display = 'flex';
-      
-      // Scroll to input on mobile
-      setTimeout(() => {
-        document.getElementById('promptInput').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // Example cards
+    document.querySelectorAll('.example-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const example = card.dataset.example;
+        document.getElementById('promptInput').value = example;
+        document.getElementById('welcomeScreen').style.display = 'none';
+        document.getElementById('messages').style.display = 'flex';
         document.getElementById('promptInput').focus();
-      }, 100);
-    }
+      });
+    });
+    
+    // Send message
+    document.getElementById('sendBtn').addEventListener('click', sendMessage);
+    document.getElementById('promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
     
     async function sendMessage() {
       const input = document.getElementById('promptInput');
@@ -806,7 +688,6 @@
       
       addMessage('user', prompt);
       input.value = '';
-      input.style.height = '44px';
       
       const sendBtn = document.getElementById('sendBtn');
       sendBtn.disabled = true;
@@ -823,7 +704,7 @@
         if (data.success) {
           addMessage('ai', data.result.message || 'Workflow terminé', data.result);
         } else {
-          addMessage('ai', data.message || 'Erreur lors de l\'exécution');
+          addMessage('ai', data.message || 'Erreur');
         }
       } catch (error) {
         addMessage('ai', 'Erreur de connexion');
@@ -839,16 +720,6 @@
       const messageEl = document.createElement('div');
       messageEl.className = `message ${type}`;
       
-      let resultHTML = '';
-      if (result && result.url) {
-        resultHTML = `
-          <div class="workflow-result">
-            <div class="label">URL:</div>
-            <div class="value">${result.url}</div>
-          </div>
-        `;
-      }
-      
       messageEl.innerHTML = `
         <div class="message-avatar">
           <i class="fa-solid ${type === 'ai' ? 'fa-robot' : 'fa-user'}"></i>
@@ -859,7 +730,6 @@
             <span class="message-time">${time}</span>
           </div>
           <div class="message-text">${text}</div>
-          ${resultHTML}
         </div>
       `;
       
@@ -867,42 +737,87 @@
       messages.scrollTop = messages.scrollHeight;
     }
     
-    const promptInput = document.getElementById('promptInput');
-    
-    promptInput.addEventListener('input', function() {
-      this.style.height = '44px';
-      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-    });
-    
-    promptInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
-      }
-    });
-    
-    async function saveProvider() {
+    // Fetch models
+    document.getElementById('fetchBtn').addEventListener('click', async () => {
       const provider = document.getElementById('providerSelect').value;
       const apiKey = document.getElementById('apiKey').value;
-      const model = document.getElementById('model').value;
+      
+      if (!apiKey) {
+        alert('Enter API key first');
+        return;
+      }
+      
+      const fetchBtn = document.getElementById('fetchBtn');
+      fetchBtn.disabled = true;
+      fetchBtn.textContent = 'Fetching...';
       
       try {
-        const response = await fetch('/api/providers', {
+        const response = await fetch('/api/providers/fetch-models', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ provider, apiKey, model })
+          body: JSON.stringify({ provider, apiKey, apiEndpoint: null })
         });
         
         const data = await response.json();
         
         if (data.success) {
-          alert('Provider sauvegardé');
-          loadProviders();
+          const modelSelect = document.getElementById('modelSelect');
+          modelSelect.innerHTML = data.models.map(m => 
+            `<option value="${m.id}">${m.name}</option>`
+          ).join('');
+          
+          document.getElementById('modelGroup').style.display = 'block';
+          alert(`Found ${data.models.length} models`);
+        } else {
+          alert('Error: ' + data.message);
         }
       } catch (error) {
-        alert('Erreur');
+        alert('Error: ' + error.message);
+      } finally {
+        fetchBtn.disabled = false;
+        fetchBtn.textContent = 'Fetch Models';
       }
-    }
+    });
+    
+    // Save provider
+    document.getElementById('saveBtn').addEventListener('click', async () => {
+      const provider = document.getElementById('providerSelect').value;
+      const apiKey = document.getElementById('apiKey').value;
+      const model = document.getElementById('modelSelect').value;
+      
+      if (!apiKey || !model) {
+        alert('Fetch models first and select one');
+        return;
+      }
+      
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+      
+      try {
+        const response = await fetch('/api/providers', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ provider, apiKey, model, apiEndpoint: null })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          alert('Saved!');
+          document.getElementById('apiKey').value = '';
+          document.getElementById('modelGroup').style.display = 'none';
+          loadProviders();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch (error) {
+        alert('Error: ' + error.message);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Provider';
+      }
+    });
     
     async function loadProviders() {
       try {
@@ -911,12 +826,11 @@
         
         const list = document.getElementById('providersList');
         if (data.providers.length === 0) {
-          list.innerHTML = '<p style="color: #9090a8; font-size: 14px;">Aucun provider configuré</p>';
+          list.innerHTML = '<p style="color: #9090a8; font-size: 14px;">Aucun provider</p>';
         } else {
           list.innerHTML = data.providers.map(p => `
-            <div class="list-item">
-              <strong>${p.provider}</strong>
-              <div class="meta">${p.model}</div>
+            <div style="padding: 12px; background: #0a0a0f; border-radius: 8px; margin-bottom: 8px;">
+              <strong>${p.provider}</strong> - ${p.model}
             </div>
           `).join('');
         }
@@ -935,30 +849,9 @@
           list.innerHTML = '<p style="color: #9090a8; font-size: 14px;">Aucun workflow</p>';
         } else {
           list.innerHTML = data.workflows.map(w => `
-            <div class="list-item">
+            <div style="padding: 14px; background: #0a0a0f; border-radius: 8px; margin-bottom: 10px;">
               <strong>${w.prompt}</strong>
-              <div class="meta">${w.status} - ${w.duration_ms}ms</div>
-            </div>
-          `).join('');
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    }
-    
-    async function loadSessions() {
-      try {
-        const response = await fetch('/api/browser/sessions', { headers });
-        const data = await response.json();
-        
-        const list = document.getElementById('sessionsList');
-        if (data.sessions.length === 0) {
-          list.innerHTML = '<p style="color: #9090a8; font-size: 14px;">Aucune session</p>';
-        } else {
-          list.innerHTML = data.sessions.map(s => `
-            <div class="list-item">
-              <strong>${s.site_domain}</strong>
-              <div class="meta">Dernière utilisation: ${new Date(s.last_used).toLocaleString()}</div>
+              <div style="color: #9090a8; font-size: 13px; margin-top: 4px;">${w.status} - ${w.duration_ms}ms</div>
             </div>
           `).join('');
         }
