@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Configuration - Nexus Navigator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { 
+      margin: 0; 
+      padding: 0; 
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .mobile-header {
+      background: #1a1a24;
+      padding: 12px 16px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      color: #6b8cff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .menu-btn {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 8px;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: -100%;
+      width: 280px;
+      height: 100vh;
+      background: #1a1a24;
+      border-right: 1px solid #2a2a3a;
+      display: flex;
+      flex-direction: column;
+      transition: left 0.3s ease;
+      z-index: 1000;
+    }
+
+    .sidebar.open {
+      left: 0;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .nav-menu {
+      flex: 1;
+      padding: 20px 0;
+      overflow-y: auto;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      color: #9090a8;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-left: 3px solid transparent;
+      text-decoration: none;
+    }
+
+    .nav-item.active {
+      background: rgba(107, 140, 255, 0.15);
+      color: #6b8cff;
+      border-left-color: #6b8cff;
+    }
+
+    .user-section {
+      padding: 16px 20px;
+      border-top: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 999;
+    }
+
+    .overlay.active {
+      display: block;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .config-card {
+      background: #1a1a24;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .config-card h3 {
+      margin-bottom: 16px;
+      color: #e8e8f0;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      color: #9090a8;
+      font-size: 13px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      background: #0a0a0f;
+      border: 2px solid #2a2a3a;
+      border-radius: 8px;
+      padding: 12px;
+      color: #e8e8f0;
+      font-size: 15px;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #6b8cff;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 15px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .provider-item {
+      padding: 14px;
+      background: #0a0a0f;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .provider-info {
+      flex: 1;
+    }
+
+    .provider-name {
+      font-weight: 600;
+      color: #e8e8f0;
+      margin-bottom: 4px;
+    }
+
+    .provider-model {
+      font-size: 13px;
+      color: #9090a8;
+    }
+
+    .btn-delete {
+      background: rgba(255, 85, 85, 0.2);
+      border: none;
+      color: #ff5555;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .empty-state {
+      color: #9090a8;
+      font-size: 14px;
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    @media (min-width: 768px) {
+      .app {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+      }
+
+      .mobile-header {
+        display: none;
+      }
+
+      .sidebar {
+        position: static;
+        left: 0;
+      }
+
+      .overlay {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="mobile-header">
+      <div class="logo">
+        <i class="fa-solid fa-compass"></i>
+        Nexus Navigator
+      </div>
+      <button class="menu-btn" id="menuBtn">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <i class="fa-solid fa-compass"></i>
+          Nexus Navigator
+        </div>
+        <button class="close-btn" id="closeBtn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="nav-menu">
+        <a href="/chat.html" class="nav-item">
+          <i class="fa-solid fa-comments"></i>
+          <span>Chat</span>
+        </a>
+        <a href="/config.html" class="nav-item active">
+          <i class="fa-solid fa-gear"></i>
+          <span>Configuration</span>
+        </a>
+        <a href="/historique.html" class="nav-item">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Historique</span>
+        </a>
+        <a href="/sessions.html" class="nav-item">
+          <i class="fa-solid fa-globe"></i>
+          <span>Sessions</span>
+        </a>
+      </div>
+
+      <div class="user-section">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div>
+            <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
+            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
+          </div>
+        </div>
+        <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="main-content">
+      <div class="config-card">
+        <h3>
+          <i class="fa-solid fa-plug"></i>
+          Ajouter un Provider
+        </h3>
+
+        <div class="form-group">
+          <label>
+            <i class="fa-solid fa-server"></i>
+            Provider
+          </label>
+          <select id="providerSelect">
+            <option value="groq">Groq (Gratuit)</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>
+            <i class="fa-solid fa-key"></i>
+            API Key
+          </label>
+          <input type="password" id="apiKeyInput" placeholder="sk-...">
+        </div>
+
+        <button class="btn-primary" id="fetchModelsBtn">
+          <i class="fa-solid fa-download"></i>
+          <span>Fetch Models</span>
+        </button>
+
+        <div class="form-group" id="modelGroup" style="display: none;">
+          <label>
+            <i class="fa-solid fa-brain"></i>
+            Model
+          </label>
+          <select id="modelSelect"></select>
+        </div>
+
+        <button class="btn-primary" id="saveProviderBtn" style="display: none;">
+          <i class="fa-solid fa-floppy-disk"></i>
+          <span>Save Provider</span>
+        </button>
+      </div>
+
+      <div class="config-card">
+        <h3>
+          <i class="fa-solid fa-list"></i>
+          Providers Configurés
+        </h3>
+        <div id="providersList">
+          <div class="empty-state">Chargement...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    if (!token) {
+      window.location.href = '/';
+    }
+
+    document.getElementById('userName').textContent = user.email?.split('@')[0] || 'User';
+    document.getElementById('userAvatar').textContent = (user.email?.[0] || 'U').toUpperCase();
+
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+
+    const menuBtn = document.getElementById('menuBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+
+    function toggleSidebar() {
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('active');
+    }
+
+    menuBtn.addEventListener('click', toggleSidebar);
+    closeBtn.addEventListener('click', toggleSidebar);
+    overlay.addEventListener('click', toggleSidebar);
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.clear();
+      window.location.href = '/';
+    });
+
+    const fetchModelsBtn = document.getElementById('fetchModelsBtn');
+    const saveProviderBtn = document.getElementById('saveProviderBtn');
+    const modelGroup = document.getElementById('modelGroup');
+    const providerSelect = document.getElementById('providerSelect');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modelSelect = document.getElementById('modelSelect');
+
+    fetchModelsBtn.addEventListener('click', async () => {
+      const provider = providerSelect.value;
+      const apiKey = apiKeyInput.value.trim();
+
+      if (!apiKey) {
+        alert('Veuillez entrer une API Key');
+        return;
+      }
+
+      fetchModelsBtn.disabled = true;
+      fetchModelsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Chargement...</span>';
+
+      try {
+        const response = await fetch('/api/providers/fetch-models', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ provider, apiKey, apiEndpoint: null })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          modelSelect.innerHTML = data.models.map(m => 
+            `<option value="${m.id}">${m.name}</option>`
+          ).join('');
+
+          modelGroup.style.display = 'block';
+          saveProviderBtn.style.display = 'flex';
+          
+          alert(`${data.models.length} modèles trouvés`);
+        } else {
+          alert('Erreur: ' + data.message);
+        }
+      } catch (error) {
+        alert('Erreur de connexion: ' + error.message);
+      } finally {
+        fetchModelsBtn.disabled = false;
+        fetchModelsBtn.innerHTML = '<i class="fa-solid fa-download"></i> <span>Fetch Models</span>';
+      }
+    });
+
+    saveProviderBtn.addEventListener('click', async () => {
+      const provider = providerSelect.value;
+      const apiKey = apiKeyInput.value.trim();
+      const model = modelSelect.value;
+
+      if (!apiKey || !model) {
+        alert('Veuillez fetcher et sélectionner un modèle d\'abord');
+        return;
+      }
+
+      saveProviderBtn.disabled = true;
+      saveProviderBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Sauvegarde...</span>';
+
+      try {
+        const response = await fetch('/api/providers', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ 
+            provider, 
+            apiKey, 
+            model, 
+            apiEndpoint: null 
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          alert('Provider sauvegardé avec succès');
+          apiKeyInput.value = '';
+          modelGroup.style.display = 'none';
+          saveProviderBtn.style.display = 'none';
+          loadProviders();
+        } else {
+          alert('Erreur: ' + data.message);
+        }
+      } catch (error) {
+        alert('Erreur de connexion: ' + error.message);
+      } finally {
+        saveProviderBtn.disabled = false;
+        saveProviderBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>Save Provider</span>';
+      }
+    });
+
+    async function loadProviders() {
+      try {
+        const response = await fetch('/api/providers', { headers });
+        const data = await response.json();
+
+        const list = document.getElementById('providersList');
+        
+        if (!data.providers || data.providers.length === 0) {
+          list.innerHTML = '<div class="empty-state">Aucun provider configuré</div>';
+        } else {
+          list.innerHTML = data.providers.map(p => `
+            <div class="provider-item">
+              <div class="provider-info">
+                <div class="provider-name">
+                  <i class="fa-solid fa-server"></i>
+                  ${p.provider}
+                </div>
+                <div class="provider-model">${p.model || 'No model'}</div>
+              </div>
+              <button class="btn-delete" onclick="deleteProvider('${p.id}')">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          `).join('');
+        }
+      } catch (error) {
+        console.error('Error loading providers:', error);
+      }
+    }
+
+    async function deleteProvider(id) {
+      if (!confirm('Supprimer ce provider ?')) return;
+
+      try {
+        const response = await fetch(`/api/providers/${id}`, {
+          method: 'DELETE',
+          headers
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          loadProviders();
+        } else {
+          alert('Erreur: ' + data.message);
+        }
+      } catch (error) {
+        alert('Erreur: ' + error.message);
+      }
+    }
+
+    window.deleteProvider = deleteProvider;
+
+    loadProviders();
+  </script>
+</body>
+</html>
