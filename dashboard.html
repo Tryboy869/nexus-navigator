@@ -12,853 +12,388 @@
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
-    
+
     html, body {
       height: 100%;
       overflow: hidden;
     }
-    
+
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #0a0a0f;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: #e8e8f0;
     }
-    
-    .dashboard {
+
+    .app {
       display: flex;
       flex-direction: column;
       height: 100vh;
       height: 100dvh;
+      padding: 16px;
     }
-    
-    /* MOBILE HEADER - Always visible */
-    .mobile-header {
-      background: #1a1a24;
-      padding: 12px 16px;
-      border-bottom: 1px solid #2a2a3a;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+
+    .header {
+      text-align: center;
+      padding: 20px 0;
       flex-shrink: 0;
     }
-    
+
     .logo {
-      font-size: 18px;
+      font-size: 32px;
       font-weight: 700;
-      color: #6b8cff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    
-    .menu-btn {
-      background: none;
-      border: none;
-      color: #e8e8f0;
-      font-size: 20px;
-      cursor: pointer;
-      padding: 8px;
-    }
-    
-    /* SIDEBAR */
-    .sidebar {
-      position: fixed;
-      top: 0;
-      left: -100%;
-      width: 280px;
-      height: 100vh;
-      background: #1a1a24;
-      border-right: 1px solid #2a2a3a;
-      display: flex;
-      flex-direction: column;
-      transition: left 0.3s ease;
-      z-index: 1000;
-    }
-    
-    .sidebar.open {
-      left: 0;
-    }
-    
-    .sidebar-header {
-      padding: 20px;
-      border-bottom: 1px solid #2a2a3a;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    
-    .close-btn {
-      background: none;
-      border: none;
-      color: #e8e8f0;
-      font-size: 24px;
-      cursor: pointer;
-      padding: 4px;
-    }
-    
-    .nav-menu {
-      flex: 1;
-      padding: 20px 0;
-      overflow-y: auto;
-    }
-    
-    .nav-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 20px;
-      color: #9090a8;
-      cursor: pointer;
-      transition: all 0.2s;
-      border-left: 3px solid transparent;
-    }
-    
-    .nav-item.active {
-      background: rgba(107, 140, 255, 0.15);
-      color: #6b8cff;
-      border-left-color: #6b8cff;
-    }
-    
-    .user-section {
-      padding: 16px 20px;
-      border-top: 1px solid #2a2a3a;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    
-    .user-info {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    
-    .user-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: white;
-      font-weight: 600;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .tagline {
+      color: rgba(255, 255, 255, 0.9);
       font-size: 14px;
     }
-    
-    .overlay {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.5);
-      z-index: 999;
-    }
-    
-    .overlay.active {
-      display: block;
-    }
-    
-    /* MAIN CONTENT */
+
     .main-content {
       flex: 1;
       display: flex;
       flex-direction: column;
-      min-height: 0;
-    }
-    
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 600;
-      background: rgba(112, 214, 163, 0.2);
-      color: #70d6a3;
-    }
-    
-    /* CHAT CONTAINER */
-    .chat-container {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
-    
-    .messages {
-      flex: 1;
-      padding: 16px;
+      justify-content: center;
       overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
       -webkit-overflow-scrolling: touch;
     }
-    
-    .message {
-      display: flex;
-      gap: 10px;
-      max-width: 100%;
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
     }
-    
-    .message.user {
-      align-self: flex-end;
-      flex-direction: row-reverse;
+
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 24px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      border: 3px solid transparent;
     }
-    
-    .message-avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+      border-color: #667eea;
+    }
+
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-      font-size: 14px;
-    }
-    
-    .message.ai .message-avatar {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      margin-bottom: 16px;
       color: white;
+      font-size: 24px;
     }
-    
-    .message.user .message-avatar {
-      background: #2a2a3a;
-      color: #e8e8f0;
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #2d3748;
+      margin-bottom: 8px;
     }
-    
-    .message-content {
-      background: #1a1a24;
-      padding: 12px;
-      border-radius: 12px;
-      flex: 1;
-      max-width: calc(100% - 42px);
+
+    .card-description {
+      color: #718096;
+      font-size: 14px;
+      line-height: 1.6;
     }
-    
-    .message.user .message-content {
-      background: rgba(107, 140, 255, 0.15);
-    }
-    
-    .message-header {
+
+    .user-section {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 6px;
-    }
-    
-    .message-name {
-      font-weight: 600;
-      font-size: 13px;
-    }
-    
-    .message-time {
-      font-size: 11px;
-      color: #9090a8;
-    }
-    
-    .message-text {
-      color: #e8e8f0;
-      line-height: 1.5;
-      font-size: 14px;
-      word-wrap: break-word;
-    }
-    
-    /* INPUT CONTAINER - Fixed at bottom */
-    .input-container {
-      padding: 12px 16px;
-      padding-bottom: max(12px, env(safe-area-inset-bottom));
-      border-top: 1px solid #2a2a3a;
-      background: #1a1a24;
+      margin-top: 16px;
       flex-shrink: 0;
     }
-    
-    .input-wrapper {
+
+    .user-info {
       display: flex;
-      gap: 8px;
-      align-items: flex-end;
+      align-items: center;
+      gap: 12px;
     }
-    
-    .input-field {
-      flex: 1;
-      background: #0a0a0f;
-      border: 2px solid #2a2a3a;
-      border-radius: 12px;
-      padding: 12px;
-      color: #e8e8f0;
-      font-size: 15px;
-      resize: none;
-      font-family: inherit;
-      max-height: 120px;
-      min-height: 44px;
-    }
-    
-    .input-field:focus {
-      outline: none;
-      border-color: #6b8cff;
-    }
-    
-    .send-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      border: none;
-      color: white;
-      cursor: pointer;
+
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: white;
       display: flex;
       align-items: center;
       justify-content: center;
+      color: #667eea;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .user-details {
+      color: white;
+    }
+
+    .user-name {
+      font-weight: 600;
+      font-size: 15px;
+      margin-bottom: 2px;
+    }
+
+    .user-email {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    .logout-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: none;
+      color: white;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .logout-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 12px 16px;
+      min-width: 140px;
       flex-shrink: 0;
     }
-    
-    .send-btn:disabled {
-      opacity: 0.5;
-    }
-    
-    /* WELCOME SCREEN */
-    .welcome-screen {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 20px;
-      padding-top: 40px;
-      text-align: center;
-      overflow-y: auto;
-    }
-    
-    .welcome-screen h2 {
+
+    .stat-value {
       font-size: 24px;
-      margin-bottom: 12px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    
-    .welcome-screen p {
-      color: #9090a8;
-      margin-bottom: 24px;
-      font-size: 14px;
-    }
-    
-    .examples {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      width: 100%;
-    }
-    
-    .example-card {
-      background: #1a1a24;
-      padding: 16px;
-      border-radius: 12px;
-      cursor: pointer;
-      border: 2px solid transparent;
-      text-align: left;
-    }
-    
-    .example-icon {
-      font-size: 20px;
-      margin-bottom: 10px;
-    }
-    
-    .example-text {
-      color: #e8e8f0;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-    
-    /* CONFIG SECTION */
-    .config-section {
-      flex: 1;
-      padding: 16px;
-      overflow-y: auto;
-    }
-    
-    .config-card {
-      background: #1a1a24;
-      padding: 20px;
-      border-radius: 12px;
-      margin-bottom: 16px;
-    }
-    
-    .config-card h3 {
-      margin-bottom: 16px;
-      color: #e8e8f0;
-      font-size: 18px;
-    }
-    
-    .form-group {
-      margin-bottom: 16px;
-    }
-    
-    .form-group label {
-      display: block;
-      color: #9090a8;
-      font-size: 13px;
-      margin-bottom: 6px;
-    }
-    
-    .form-group input,
-    .form-group select {
-      width: 100%;
-      background: #0a0a0f;
-      border: 2px solid #2a2a3a;
-      border-radius: 8px;
-      padding: 12px;
-      color: #e8e8f0;
-      font-size: 15px;
-    }
-    
-    .form-group input:focus,
-    .form-group select:focus {
-      outline: none;
-      border-color: #6b8cff;
-    }
-    
-    .btn-primary {
-      width: 100%;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-weight: 700;
       color: white;
-      border: none;
-      padding: 14px;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 15px;
-      margin-bottom: 12px;
+      margin-bottom: 4px;
     }
-    
-    .btn-primary:disabled {
-      opacity: 0.5;
+
+    .stat-label {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.8);
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
-    
+
     @media (min-width: 768px) {
-      .dashboard {
-        display: grid;
-        grid-template-columns: 280px 1fr;
+      .app {
+        padding: 40px;
       }
-      
-      .mobile-header {
-        display: none;
+
+      .logo {
+        font-size: 48px;
+        gap: 16px;
       }
-      
-      .sidebar {
-        position: static;
-        left: 0;
+
+      .tagline {
+        font-size: 18px;
       }
-      
-      .overlay {
-        display: none !important;
+
+      .cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+        max-width: 800px;
+      }
+
+      .card {
+        padding: 32px;
+      }
+
+      .card-icon {
+        width: 64px;
+        height: 64px;
+        font-size: 28px;
+      }
+
+      .card-title {
+        font-size: 22px;
+      }
+
+      .stats-bar {
+        justify-content: center;
       }
     }
   </style>
 </head>
 <body>
-  <div class="dashboard">
-    <div class="mobile-header">
+  <div class="app">
+    <div class="header">
       <div class="logo">
         <i class="fa-solid fa-compass"></i>
         Nexus Navigator
       </div>
-      <div style="display: flex; gap: 8px; align-items: center;">
-        <span class="status-badge">
-          <i class="fa-solid fa-circle"></i>
-          En ligne
-        </span>
-        <button class="menu-btn" id="menuBtn">
-          <i class="fa-solid fa-bars"></i>
-        </button>
-      </div>
+      <div class="tagline">Votre IA, partout sur le web</div>
     </div>
-    
-    <div class="overlay" id="overlay"></div>
-    
-    <div class="sidebar" id="sidebar">
-      <div class="sidebar-header">
-        <div class="logo">
-          <i class="fa-solid fa-compass"></i>
-          Nexus Navigator
-        </div>
-        <button class="close-btn" id="closeBtn">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      
-      <div class="nav-menu">
-        <div class="nav-item active" data-view="chat">
-          <i class="fa-solid fa-comments"></i>
-          <span>Chat</span>
-        </div>
-        <div class="nav-item" data-view="history">
-          <i class="fa-solid fa-clock-rotate-left"></i>
-          <span>Historique</span>
-        </div>
-        <div class="nav-item" data-view="config">
-          <i class="fa-solid fa-gear"></i>
-          <span>Configuration</span>
-        </div>
-      </div>
-      
-      <div class="user-section">
-        <div class="user-info">
-          <div class="user-avatar" id="userAvatar">U</div>
-          <div>
-            <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
-            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
-          </div>
-        </div>
-        <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
-          <i class="fa-solid fa-right-from-bracket"></i>
-        </button>
-      </div>
-    </div>
-    
+
     <div class="main-content">
-      <div id="chatView" class="chat-container">
-        <div class="welcome-screen" id="welcomeScreen">
-          <h2>Que puis-je faire pour vous ?</h2>
-          <p>Demandez-moi de naviguer sur le web</p>
-          
-          <div class="examples">
-            <div class="example-card" data-example="Va sur GitHub et trouve le lien Sign In">
-              <div class="example-icon"><i class="fa-brands fa-github"></i></div>
-              <div class="example-text">Va sur GitHub et trouve le lien Sign In</div>
-            </div>
-            
-            <div class="example-card" data-example="Recherche Python tutorials sur Google">
-              <div class="example-icon"><i class="fa-brands fa-google"></i></div>
-              <div class="example-text">Recherche Python tutorials sur Google</div>
-            </div>
-            
-            <div class="example-card" data-example="Va sur Stack Overflow">
-              <div class="example-icon"><i class="fa-brands fa-stack-overflow"></i></div>
-              <div class="example-text">Va sur Stack Overflow</div>
-            </div>
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-card">
+          <div class="stat-value" id="workflowsCount">0</div>
+          <div class="stat-label">
+            <i class="fa-solid fa-chart-line"></i>
+            Workflows
           </div>
         </div>
-        
-        <div class="messages" id="messages" style="display: none;"></div>
-      </div>
-      
-      <div id="historyView" class="config-section" style="display: none;">
-        <div class="config-card">
-          <h3>Historique des Workflows</h3>
-          <div id="historyList">Chargement...</div>
-        </div>
-      </div>
-      
-      <div id="configView" class="config-section" style="display: none;">
-        <div class="config-card">
-          <h3>Configuration API Provider</h3>
-          <div class="form-group">
-            <label>Provider</label>
-            <select id="providerSelect">
-              <option value="groq">Groq (Gratuit)</option>
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-            </select>
+        <div class="stat-card">
+          <div class="stat-value" id="successRate">0%</div>
+          <div class="stat-label">
+            <i class="fa-solid fa-circle-check"></i>
+            Succès
           </div>
-          <div class="form-group">
-            <label>API Key</label>
-            <input type="password" id="apiKey" placeholder="sk-...">
-          </div>
-          <button class="btn-primary" id="fetchBtn">Fetch Models</button>
-          <div class="form-group" id="modelGroup" style="display: none;">
-            <label>Model</label>
-            <select id="modelSelect"></select>
-          </div>
-          <button class="btn-primary" id="saveBtn">Save Provider</button>
         </div>
-        
-        <div class="config-card">
-          <h3>Providers configurés</h3>
-          <div id="providersList">Chargement...</div>
+        <div class="stat-card">
+          <div class="stat-value" id="providersCount">0</div>
+          <div class="stat-label">
+            <i class="fa-solid fa-plug"></i>
+            Providers
+          </div>
         </div>
       </div>
-      
-      <div class="input-container">
-        <div class="input-wrapper">
-          <textarea 
-            class="input-field" 
-            id="promptInput" 
-            placeholder="Demandez-moi quelque chose..."
-            rows="1"
-          ></textarea>
-          <button class="send-btn" id="sendBtn">
-            <i class="fa-solid fa-paper-plane"></i>
-          </button>
+
+      <div class="cards-grid">
+        <a href="/chat.html" class="card">
+          <div class="card-icon">
+            <i class="fa-solid fa-comments"></i>
+          </div>
+          <div class="card-title">Chat avec l'IA</div>
+          <div class="card-description">
+            Conversez avec votre assistant et demandez-lui de naviguer sur le web pour vous
+          </div>
+        </a>
+
+        <a href="/config.html" class="card">
+          <div class="card-icon">
+            <i class="fa-solid fa-gear"></i>
+          </div>
+          <div class="card-title">Configuration</div>
+          <div class="card-description">
+            Configurez vos API providers (Groq, OpenAI, Anthropic) et gérez vos clés
+          </div>
+        </a>
+
+        <a href="/historique.html" class="card">
+          <div class="card-icon">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div class="card-title">Historique</div>
+          <div class="card-description">
+            Consultez l'historique de vos workflows et analysez les résultats
+          </div>
+        </a>
+
+        <a href="/sessions.html" class="card">
+          <div class="card-icon">
+            <i class="fa-solid fa-globe"></i>
+          </div>
+          <div class="card-title">Sessions</div>
+          <div class="card-description">
+            Gérez vos sessions navigateur sauvegardées pour l'authentification
+          </div>
+        </a>
+      </div>
+    </div>
+
+    <div class="user-section">
+      <div class="user-info">
+        <div class="user-avatar" id="userAvatar">U</div>
+        <div class="user-details">
+          <div class="user-name" id="userName">User</div>
+          <div class="user-email" id="userEmail">user@example.com</div>
         </div>
       </div>
+      <button class="logout-btn" id="logoutBtn">
+        <i class="fa-solid fa-right-from-bracket"></i>
+        Déconnexion
+      </button>
     </div>
   </div>
-  
+
   <script>
     const token = localStorage.getItem('token');
     const user = JSON.parse(localStorage.getItem('user') || '{}');
-    
+
     if (!token) {
       window.location.href = '/';
     }
-    
-    document.getElementById('userName').textContent = user.email?.split('@')[0] || 'User';
+
+    const userName = user.email?.split('@')[0] || 'User';
+    document.getElementById('userName').textContent = userName;
+    document.getElementById('userEmail').textContent = user.email || 'user@example.com';
     document.getElementById('userAvatar').textContent = (user.email?.[0] || 'U').toUpperCase();
-    
+
     const headers = {
       'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json'
     };
-    
-    // Sidebar toggle
-    const menuBtn = document.getElementById('menuBtn');
-    const closeBtn = document.getElementById('closeBtn');
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('overlay');
-    
-    function toggleSidebar() {
-      sidebar.classList.toggle('open');
-      overlay.classList.toggle('active');
-    }
-    
-    menuBtn.addEventListener('click', toggleSidebar);
-    closeBtn.addEventListener('click', toggleSidebar);
-    overlay.addEventListener('click', toggleSidebar);
-    
-    // Logout
+
     document.getElementById('logoutBtn').addEventListener('click', () => {
-      localStorage.clear();
-      window.location.href = '/';
-    });
-    
-    // View switching
-    document.querySelectorAll('.nav-item').forEach(item => {
-      item.addEventListener('click', () => {
-        const view = item.dataset.view;
-        if (!view) return;
-        
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-        item.classList.add('active');
-        
-        document.getElementById('chatView').style.display = view === 'chat' ? 'flex' : 'none';
-        document.getElementById('historyView').style.display = view === 'history' ? 'block' : 'none';
-        document.getElementById('configView').style.display = view === 'config' ? 'block' : 'none';
-        
-        if (view === 'history') loadHistory();
-        if (view === 'config') loadProviders();
-        
-        if (window.innerWidth < 768) {
-          toggleSidebar();
-        }
-      });
-    });
-    
-    // Example cards
-    document.querySelectorAll('.example-card').forEach(card => {
-      card.addEventListener('click', () => {
-        const example = card.dataset.example;
-        document.getElementById('promptInput').value = example;
-        document.getElementById('welcomeScreen').style.display = 'none';
-        document.getElementById('messages').style.display = 'flex';
-        document.getElementById('promptInput').focus();
-      });
-    });
-    
-    // Send message
-    document.getElementById('sendBtn').addEventListener('click', sendMessage);
-    document.getElementById('promptInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
+      if (confirm('Êtes-vous sûr de vouloir vous déconnecter ?')) {
+        localStorage.clear();
+        window.location.href = '/';
       }
     });
-    
-    async function sendMessage() {
-      const input = document.getElementById('promptInput');
-      const prompt = input.value.trim();
-      
-      if (!prompt) return;
-      
-      document.getElementById('welcomeScreen').style.display = 'none';
-      document.getElementById('messages').style.display = 'flex';
-      
-      addMessage('user', prompt);
-      input.value = '';
-      
-      const sendBtn = document.getElementById('sendBtn');
-      sendBtn.disabled = true;
-      
+
+    async function loadStats() {
       try {
-        const response = await fetch('/api/workflows', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ prompt })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-          addMessage('ai', data.result.message || 'Workflow terminé', data.result);
-        } else {
-          addMessage('ai', data.message || 'Erreur');
+        const [statsRes, providersRes] = await Promise.all([
+          fetch('/api/stats', { headers }),
+          fetch('/api/providers', { headers })
+        ]);
+
+        const statsData = await statsRes.json();
+        const providersData = await providersRes.json();
+
+        if (statsData.success && statsData.stats) {
+          document.getElementById('workflowsCount').textContent = statsData.stats.totalWorkflows || 0;
+          document.getElementById('successRate').textContent = (statsData.stats.successRate || 0) + '%';
+        }
+
+        if (providersData.success && providersData.providers) {
+          document.getElementById('providersCount').textContent = providersData.providers.length;
         }
       } catch (error) {
-        addMessage('ai', 'Erreur de connexion');
-      } finally {
-        sendBtn.disabled = false;
+        console.error('Error loading stats:', error);
       }
     }
-    
-    function addMessage(type, text, result = null) {
-      const messages = document.getElementById('messages');
-      const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      
-      const messageEl = document.createElement('div');
-      messageEl.className = `message ${type}`;
-      
-      messageEl.innerHTML = `
-        <div class="message-avatar">
-          <i class="fa-solid ${type === 'ai' ? 'fa-robot' : 'fa-user'}"></i>
-        </div>
-        <div class="message-content">
-          <div class="message-header">
-            <span class="message-name">${type === 'ai' ? 'Nexus AI' : 'Vous'}</span>
-            <span class="message-time">${time}</span>
-          </div>
-          <div class="message-text">${text}</div>
-        </div>
-      `;
-      
-      messages.appendChild(messageEl);
-      messages.scrollTop = messages.scrollHeight;
-    }
-    
-    // Fetch models
-    document.getElementById('fetchBtn').addEventListener('click', async () => {
-      const provider = document.getElementById('providerSelect').value;
-      const apiKey = document.getElementById('apiKey').value;
-      
-      if (!apiKey) {
-        alert('Enter API key first');
-        return;
-      }
-      
-      const fetchBtn = document.getElementById('fetchBtn');
-      fetchBtn.disabled = true;
-      fetchBtn.textContent = 'Fetching...';
-      
-      try {
-        const response = await fetch('/api/providers/fetch-models', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ provider, apiKey, apiEndpoint: null })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-          const modelSelect = document.getElementById('modelSelect');
-          modelSelect.innerHTML = data.models.map(m => 
-            `<option value="${m.id}">${m.name}</option>`
-          ).join('');
-          
-          document.getElementById('modelGroup').style.display = 'block';
-          alert(`Found ${data.models.length} models`);
-        } else {
-          alert('Error: ' + data.message);
-        }
-      } catch (error) {
-        alert('Error: ' + error.message);
-      } finally {
-        fetchBtn.disabled = false;
-        fetchBtn.textContent = 'Fetch Models';
-      }
-    });
-    
-    // Save provider
-    document.getElementById('saveBtn').addEventListener('click', async () => {
-      const provider = document.getElementById('providerSelect').value;
-      const apiKey = document.getElementById('apiKey').value;
-      const model = document.getElementById('modelSelect').value;
-      
-      if (!apiKey || !model) {
-        alert('Fetch models first and select one');
-        return;
-      }
-      
-      const saveBtn = document.getElementById('saveBtn');
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Saving...';
-      
-      try {
-        const response = await fetch('/api/providers', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ provider, apiKey, model, apiEndpoint: null })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-          alert('Saved!');
-          document.getElementById('apiKey').value = '';
-          document.getElementById('modelGroup').style.display = 'none';
-          loadProviders();
-        } else {
-          alert('Error: ' + data.message);
-        }
-      } catch (error) {
-        alert('Error: ' + error.message);
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Save Provider';
-      }
-    });
-    
-    async function loadProviders() {
-      try {
-        const response = await fetch('/api/providers', { headers });
-        const data = await response.json();
-        
-        const list = document.getElementById('providersList');
-        if (data.providers.length === 0) {
-          list.innerHTML = '<p style="color: #9090a8; font-size: 14px;">Aucun provider</p>';
-        } else {
-          list.innerHTML = data.providers.map(p => `
-            <div style="padding: 12px; background: #0a0a0f; border-radius: 8px; margin-bottom: 8px;">
-              <strong>${p.provider}</strong> - ${p.model}
-            </div>
-          `).join('');
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    }
-    
-    async function loadHistory() {
-      try {
-        const response = await fetch('/api/workflows', { headers });
-        const data = await response.json();
-        
-        const list = document.getElementById('historyList');
-        if (data.workflows.length === 0) {
-          list.innerHTML = '<p style="color: #9090a8; font-size: 14px;">Aucun workflow</p>';
-        } else {
-          list.innerHTML = data.workflows.map(w => `
-            <div style="padding: 14px; background: #0a0a0f; border-radius: 8px; margin-bottom: 10px;">
-              <strong>${w.prompt}</strong>
-              <div style="color: #9090a8; font-size: 13px; margin-top: 4px;">${w.status} - ${w.duration_ms}ms</div>
-            </div>
-          `).join('');
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    }
+
+    loadStats();
   </script>
 </body>
 </html>
