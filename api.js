@@ -393,6 +393,16 @@ app.get('/api/workflows/:id', authMiddleware, async (req, res) => {
 
 // ==================== BROWSER AUTH (NOUVEAU) ====================
 
+app.get('/api/browser/tabs', authMiddleware, async (req, res) => {
+  try {
+    const tabs = backend.getUserTabs(req.userId);
+    res.json({ success: true, tabs });
+  } catch (error) {
+    securityLogger.error('API_ERROR', { endpoint: '/api/browser/tabs', error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 app.post('/api/browser/open-interactive', authMiddleware, async (req, res) => {
   try {
     const { url } = req.body;
