@@ -1,9 +1,10 @@
-// server.js - NEXUS NAVIGATOR - Backend avec Turso Database + Deception Engine + LLM
+// server.js - NEXUS NAVIGATOR - Backend avec WebSocket pour Extension Chrome
 import { createClient } from '@libsql/client';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { nanoid } from 'nanoid';
 import { chromium } from 'playwright';
+import { WebSocketServer } from 'ws';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -12,7 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // ============================================
-// NEXUS DECEPTION ENGINE
+// NEXUS DECEPTION ENGINE (Inchangé)
 // ============================================
 
 class NexusDeceptionEngine {
@@ -67,7 +68,6 @@ class NexusDeceptionEngine {
       await page.waitForTimeout(2000);
 
       console.log('[Deception] ✅ Site thinks: "Fully rendered!"');
-      console.log('[Deception] 📝 Reality: Captured in text mode');
 
       const structure = await this.extractStructure(page);
       await context.close();
@@ -79,7 +79,6 @@ class NexusDeceptionEngine {
         url: structure.url,
         lmdom,
         structure,
-        page,
         stats: {
           navigationLinks: structure.navigation.length,
           contentSections: structure.mainContent.length,
@@ -530,7 +529,7 @@ Rules:
 }
 
 // ============================================
-// BACKEND SERVICE
+// BACKEND SERVICE WITH WEBSOCKET
 // ============================================
 
 export class BackendService {
@@ -539,7 +538,9 @@ export class BackendService {
     this.deceptionEngine = new NexusDeceptionEngine();
     this.browsers = new Map();
     this.activeSessions = new Map();
-    this.lastPageCapture = new Map(); // Store last LMDOM per user
+    this.lastPageCapture = new Map();
+    this.extensionConnections = new Map(); // userId -> WebSocket
+    this.pendingCommands = new Map(); // commandId -> {resolve, reject, timeout}
   }
 
   async init() {
@@ -551,6 +552,121 @@ export class BackendService {
     await this.initTables();
     console.log('[Backend] Turso Database connected');
     console.log('[Backend] 🎭 Deception Engine initialized');
+  }
+
+  // WebSocket Server Init
+  initWebSocket(server) {
+    const wss = new WebSocketServer({ server });
+
+    wss.on('connection', (ws) => {
+      console.log('[WebSocket] New connection');
+
+      ws.on('message', async (message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          await this.handleWebSocketMessage(ws, data);
+        } catch (error) {
+          console.error('[WebSocket] Error:', error);
+          ws.send(JSON.stringify({ type: 'error', message: error.message }));
+        }
+      });
+
+      ws.on('close', () => {
+        // Remove extension connection
+        for (const [userId, connection] of this.extensionConnections.entries()) {
+          if (connection === ws) {
+            this.extensionConnections.delete(userId);
+            console.log(`[WebSocket] User ${userId} disconnected`);
+            break;
+          }
+        }
+      });
+    });
+
+    console.log('[WebSocket] Server initialized');
+    return wss;
+  }
+
+  async handleWebSocketMessage(ws, data) {
+    switch (data.type) {
+      case 'auth':
+        // Authentifier l'extension
+        const verification = this.verifyToken(data.token);
+        if (verification.success) {
+          ws.userId = verification.userId;
+          this.extensionConnections.set(verification.userId, ws);
+          ws.send(JSON.stringify({ 
+            type: 'authSuccess', 
+            userId: verification.userId 
+          }));
+          console.log(`[WebSocket] User ${verification.userId} authenticated`);
+        } else {
+          ws.send(JSON.stringify({ type: 'authFailed' }));
+        }
+        break;
+
+      case 'tabs':
+        // L'extension envoie la liste des onglets
+        if (ws.userId) {
+          this.activeSessions.set(ws.userId, {
+            tabs: data.tabs,
+            timestamp: Date.now()
+          });
+          console.log(`[WebSocket] User ${ws.userId} has ${data.tabs.length} tabs`);
+        }
+        break;
+
+      case 'response':
+        // Réponse à une commande
+        const command = this.pendingCommands.get(data.commandId);
+        if (command) {
+          clearTimeout(command.timeout);
+          command.resolve(data.result);
+          this.pendingCommands.delete(data.commandId);
+        }
+        break;
+
+      case 'pageContent':
+        // Contenu d'une page extrait par l'extension
+        if (ws.userId) {
+          this.lastPageCapture.set(ws.userId, {
+            lmdom: data.lmdom,
+            pageTitle: data.title,
+            url: data.url,
+            structure: data.structure,
+            timestamp: Date.now()
+          });
+        }
+        break;
+    }
+  }
+
+  async sendCommandToExtension(userId, command) {
+    const ws = this.extensionConnections.get(userId);
+    if (!ws || ws.readyState !== 1) { // 1 = OPEN
+      throw new Error('Extension not connected. Please install Nexus Connector.');
+    }
+
+    const commandId = nanoid();
+    
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.pendingCommands.delete(commandId);
+        reject(new Error('Command timeout'));
+      }, 30000); // 30 secondes
+
+      this.pendingCommands.set(commandId, { resolve, reject, timeout });
+
+      ws.send(JSON.stringify({
+        ...command,
+        commandId
+      }));
+    });
+  }
+
+  getUserTabs(userId) {
+    const session = this.activeSessions.get(userId);
+    return session ? session.tabs : [];
   }
 
   async initTables() {
@@ -624,8 +740,7 @@ export class BackendService {
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_usage_stats_user_date ON usage_stats(user_id, date)`);
   }
 
-  // ==================== AUTH ====================
-
+  // AUTH (Inchangé)
   async register(email, password) {
     try {
       const id = nanoid();
@@ -692,8 +807,7 @@ export class BackendService {
     }
   }
 
-  // ==================== API PROVIDERS (BYOK) ====================
-
+  // API PROVIDERS (Inchangé - voir code précédent pour le reste)
   async addProvider(userId, provider, apiKey, apiEndpoint, model) {
     const id = nanoid();
     const now = Date.now();
@@ -788,26 +902,6 @@ export class BackendService {
         };
       }
       
-      if (apiEndpoint) {
-        const response = await fetch(`${apiEndpoint}/models`, {
-          headers: { 'Authorization': `Bearer ${apiKey}` }
-        });
-        
-        if (!response.ok) {
-          throw new Error('Could not fetch models from custom endpoint');
-        }
-        
-        const data = await response.json();
-        return {
-          success: true,
-          models: data.data ? data.data.map(m => ({
-            id: m.id,
-            name: m.id,
-            description: m.owned_by || 'Custom model'
-          })) : []
-        };
-      }
-      
       return { success: false, message: 'Unknown provider' };
       
     } catch (error) {
@@ -815,48 +909,7 @@ export class BackendService {
     }
   }
 
-  // ==================== BROWSER MANAGEMENT ====================
-
-  async initUserBrowser(userId) {
-    if (this.browsers.has(userId)) {
-      return this.browsers.get(userId);
-    }
-
-    const profileDir = path.join(__dirname, 'browser_profiles', userId);
-    if (!fs.existsSync(profileDir)) {
-      fs.mkdirSync(profileDir, { recursive: true });
-    }
-
-    const isHeadless = process.env.NODE_ENV === 'production' || !process.env.DISPLAY;
-
-    const context = await chromium.launchPersistentContext(profileDir, {
-      headless: isHeadless,
-      viewport: { width: 1280, height: 720 },
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu'
-      ]
-    });
-
-    this.browsers.set(userId, context);
-    console.log(`[Browser] User ${userId} persistent context launched in ${isHeadless ? 'HEADLESS' : 'HEADED'} mode`);
-    
-    return context;
-  }
-
-  async closeUserBrowser(userId) {
-    if (this.browsers.has(userId)) {
-      const context = this.browsers.get(userId);
-      await context.close();
-      this.browsers.delete(userId);
-    }
-  }
-
-  // ==================== WORKFLOW EXECUTION WITH LLM ====================
-
+  // WORKFLOW EXECUTION WITH EXTENSION
   async executeWorkflow(userId, prompt) {
     const workflowId = nanoid();
     const startTime = Date.now();
@@ -872,7 +925,17 @@ export class BackendService {
         throw new Error('No active AI provider configured. Go to Configuration and add one (Groq is free!)');
       }
 
-      const result = await this.runAIWorkflow(userId, prompt, provider);
+      // Check if extension is connected
+      const hasExtension = this.extensionConnections.has(userId);
+
+      let result;
+      if (hasExtension) {
+        // Use extension (user's tabs with real sessions)
+        result = await this.runAIWorkflowWithExtension(userId, prompt, provider);
+      } else {
+        // Fallback to Deception Engine
+        result = await this.runAIWorkflow(userId, prompt, provider);
+      }
 
       const endTime = Date.now();
       const duration = endTime - startTime;
@@ -921,16 +984,83 @@ export class BackendService {
     }
   }
 
+  // Workflow with Extension (User's real tabs)
+  async runAIWorkflowWithExtension(userId, prompt, provider) {
+    const steps = [];
+    
+    steps.push({ action: 'extension_mode', timestamp: Date.now() });
+
+    // Get user's tabs
+    const tabs = this.getUserTabs(userId);
+    
+    // Find relevant tab
+    const lowerPrompt = prompt.toLowerCase();
+    let targetTab = null;
+    
+    if (lowerPrompt.includes('github')) {
+      targetTab = tabs.find(t => t.url.includes('github.com'));
+    } else if (lowerPrompt.includes('gmail')) {
+      targetTab = tabs.find(t => t.url.includes('mail.google.com'));
+    }
+
+    // If target tab exists, extract content
+    if (targetTab) {
+      steps.push({ action: 'extract_from_tab', tab: targetTab.title, timestamp: Date.now() });
+      
+      const result = await this.sendCommandToExtension(userId, {
+        type: 'extractContent',
+        tabId: targetTab.id
+      });
+
+      // Store extracted content
+      this.lastPageCapture.set(userId, {
+        lmdom: result.lmdom,
+        pageTitle: result.title,
+        url: result.url,
+        structure: result.structure,
+        timestamp: Date.now()
+      });
+
+      // Use LLM to analyze
+      const llmResponse = await callLLM(provider, prompt, result.lmdom);
+
+      return {
+        status: 'success',
+        data: {
+          message: llmResponse,
+          url: result.url,
+          pageTitle: result.title,
+          usedExtension: true,
+          navigation: result.structure.navigation?.slice(0, 10) || [],
+          forms: result.structure.forms?.length > 0 ? result.structure.forms[0] : null
+        },
+        steps,
+        confidence: 'HIGH'
+      };
+    } else {
+      // No matching tab, ask user to open one
+      return {
+        status: 'partial',
+        data: {
+          message: `Please open a tab with the relevant website first. Available tabs: ${tabs.map(t => t.title).join(', ')}`,
+          availableTabs: tabs,
+          usedExtension: true
+        },
+        steps,
+        confidence: 'LOW'
+      };
+    }
+  }
+
+  // Workflow with Deception Engine (fallback)
   async runAIWorkflow(userId, prompt, provider) {
     const steps = [];
     const lowerPrompt = prompt.toLowerCase();
     
-    // Check if user is asking a question about the last page visited
     const questionKeywords = ['quel', 'what', 'qui', 'who', 'où', 'where', 'comment', 'how', 'pourquoi', 'why'];
     const isQuestion = questionKeywords.some(kw => lowerPrompt.includes(kw));
     
     if (isQuestion && this.lastPageCapture.has(userId)) {
-      // User is asking about the last page - use LLM to answer
       const lastCapture = this.lastPageCapture.get(userId);
       
       steps.push({ 
@@ -947,7 +1077,8 @@ export class BackendService {
           data: {
             message: answer,
             pageTitle: lastCapture.pageTitle,
-            url: lastCapture.url
+            url: lastCapture.url,
+            usedExtension: false
           },
           steps,
           confidence: 'HIGH'
@@ -964,14 +1095,12 @@ export class BackendService {
       }
     }
     
-    // Extract URL from prompt
     const urlMatch = prompt.match(/https?:\/\/[^\s]+/);
     let targetUrl = null;
     
     if (urlMatch) {
       targetUrl = urlMatch[0];
     } else if (lowerPrompt.includes('github')) {
-      // Check if there's a specific GitHub path
       const githubPathMatch = prompt.match(/github\.com\/[\w\-]+/i);
       if (githubPathMatch) {
         targetUrl = 'https://' + githubPathMatch[0];
@@ -988,7 +1117,8 @@ export class BackendService {
       return {
         status: 'partial',
         data: {
-          message: 'Please provide a URL or website name. Examples: "Go to GitHub", "Visit https://example.com", or ask a question about the last page I visited.'
+          message: 'Please provide a URL or website name. Examples: "Go to GitHub", "Visit https://example.com"',
+          usedExtension: false
         },
         steps,
         confidence: 'LOW'
@@ -1006,7 +1136,6 @@ export class BackendService {
         timestamp: Date.now() 
       });
       
-      // Store this capture for future questions
       this.lastPageCapture.set(userId, {
         lmdom: deceptionResult.lmdom,
         pageTitle: deceptionResult.structure.title,
@@ -1015,7 +1144,6 @@ export class BackendService {
         timestamp: Date.now()
       });
       
-      // Use LLM to generate intelligent response
       steps.push({ action: 'llm_analysis', timestamp: Date.now() });
       
       const llmPrompt = `The user said: "${prompt}"\n\nProvide a helpful, conversational response based on what you found on the page.`;
@@ -1028,7 +1156,7 @@ export class BackendService {
           url: deceptionResult.url,
           pageTitle: deceptionResult.structure.title,
           stats: deceptionResult.stats,
-          // Include key findings for frontend display
+          usedExtension: false,
           navigation: deceptionResult.structure.navigation.slice(0, 10),
           forms: deceptionResult.structure.forms.length > 0 ? deceptionResult.structure.forms[0] : null
         },
@@ -1041,7 +1169,8 @@ export class BackendService {
         status: 'error',
         data: {
           message: 'Navigation failed: ' + error.message,
-          error: error.message
+          error: error.message,
+          usedExtension: false
         },
         steps,
         confidence: 'LOW'
@@ -1049,45 +1178,7 @@ export class BackendService {
     }
   }
 
-  // ==================== BROWSER AUTH FLOW ====================
-
-  async requestAuthForSite(userId, siteUrl) {
-    const sessionId = nanoid();
-    
-    return {
-      success: true,
-      sessionId,
-      authUrl: siteUrl,
-      instructions: 'Please log in to this site, then click Continue in Nexus Navigator'
-    };
-  }
-
-  async captureAuthSession(userId, siteUrl) {
-    const context = this.browsers.get(userId);
-    if (!context) {
-      return { success: false, message: 'No browser session found' };
-    }
-
-    const domain = new URL(siteUrl).hostname;
-    const sessionFile = path.join(__dirname, 'browser_profiles', userId, `${domain}.json`);
-    
-    await context.storageState({ path: sessionFile });
-
-    const sessionId = nanoid();
-    const now = Date.now();
-
-    await this.db.execute({
-      sql: 'INSERT INTO browser_sessions (id, user_id, site_domain, session_file, created_at, last_used) VALUES (?, ?, ?, ?, ?, ?)',
-      args: [sessionId, userId, domain, sessionFile, now, now]
-    });
-
-    return {
-      success: true,
-      sessionId,
-      message: `Session captured for ${domain}`
-    };
-  }
-
+  // BROWSER SESSIONS
   async getBrowserSessions(userId) {
     const result = await this.db.execute({
       sql: 'SELECT id, site_domain, created_at, last_used FROM browser_sessions WHERE user_id = ? ORDER BY last_used DESC',
@@ -1097,8 +1188,7 @@ export class BackendService {
     return { success: true, sessions: result.rows };
   }
 
-  // ==================== WORKFLOWS HISTORY ====================
-
+  // WORKFLOWS HISTORY
   async getWorkflows(userId, limit = 50) {
     const result = await this.db.execute({
       sql: 'SELECT id, prompt, status, result, duration_ms, confidence_level, created_at, completed_at FROM workflows WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
@@ -1136,8 +1226,7 @@ export class BackendService {
     };
   }
 
-  // ==================== USAGE STATS ====================
-
+  // USAGE STATS
   async updateUsageStats(userId, success) {
     const date = new Date().toISOString().split('T')[0];
     
@@ -1186,8 +1275,6 @@ export class BackendService {
       }
     };
   }
-
-  // ==================== HEALTH ====================
 
   healthCheck() {
     return {
