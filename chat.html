@@ -31,7 +31,6 @@
       height: 100dvh;
     }
 
-    /* MOBILE HEADER */
     .mobile-header {
       background: #1a1a24;
       padding: 12px 16px;
@@ -60,7 +59,6 @@
       padding: 8px;
     }
 
-    /* SIDEBAR */
     .sidebar {
       position: fixed;
       top: 0;
@@ -162,7 +160,6 @@
       display: block;
     }
 
-    /* CHAT CONTAINER */
     .chat-container {
       flex: 1;
       display: flex;
@@ -308,9 +305,70 @@
       line-height: 1.5;
       font-size: 14px;
       word-wrap: break-word;
+      white-space: pre-wrap;
     }
 
-    /* INPUT CONTAINER */
+    .page-info {
+      background: rgba(107, 140, 255, 0.1);
+      border: 1px solid rgba(107, 140, 255, 0.3);
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+
+    .page-info-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-info-url {
+      color: #9090a8;
+      word-break: break-all;
+    }
+
+    .links-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .link-item {
+      background: rgba(107, 140, 255, 0.1);
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: #e8e8f0;
+    }
+
+    .link-item:hover {
+      background: rgba(107, 140, 255, 0.2);
+    }
+
+    .form-info {
+      background: rgba(112, 214, 163, 0.1);
+      border: 1px solid rgba(112, 214, 163, 0.3);
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    .form-fields {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
     .input-container {
       padding: 12px 16px;
       padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -458,9 +516,9 @@
             <div class="example-text">Recherche Python tutorials sur Google</div>
           </div>
 
-          <div class="example-card" data-example="Va sur Stack Overflow">
-            <div class="example-icon"><i class="fa-brands fa-stack-overflow"></i></div>
-            <div class="example-text">Va sur Stack Overflow</div>
+          <div class="example-card" data-example="Va sur https://github.com/Nexus-Studio-CEO">
+            <div class="example-icon"><i class="fa-brands fa-github"></i></div>
+            <div class="example-text">Va sur mon profil GitHub</div>
           </div>
         </div>
       </div>
@@ -561,24 +619,74 @@
         const data = await response.json();
 
         if (data.success) {
-          const message = data.result?.message || 'Workflow terminé';
-          addMessage('ai', message, data.result);
+          addMessage('ai', data.result);
         } else {
-          addMessage('ai', data.message || 'Erreur lors de l\'exécution');
+          addMessage('ai', { message: data.message || 'Erreur lors de l\'exécution' });
         }
       } catch (error) {
-        addMessage('ai', 'Erreur de connexion au serveur');
+        addMessage('ai', { message: 'Erreur de connexion au serveur' });
       } finally {
         sendBtn.disabled = false;
       }
     }
 
-    function addMessage(type, text, result = null) {
+    function addMessage(type, content) {
       const messages = document.getElementById('messages');
       const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
       const messageEl = document.createElement('div');
       messageEl.className = `message ${type}`;
+
+      let text = '';
+      let extras = '';
+
+      if (typeof content === 'string') {
+        text = content;
+      } else {
+        text = content.message || 'Réponse reçue';
+        
+        // Page info
+        if (content.url && content.pageTitle) {
+          extras += `
+            <div class="page-info">
+              <div class="page-info-title">
+                <i class="fa-solid fa-globe"></i>
+                ${content.pageTitle}
+              </div>
+              <div class="page-info-url">${content.url}</div>
+            </div>
+          `;
+        }
+        
+        // Navigation links
+        if (content.navigation && content.navigation.length > 0) {
+          extras += '<div class="links-list">';
+          content.navigation.slice(0, 5).forEach(link => {
+            extras += `
+              <a href="${link.href}" target="_blank" class="link-item">
+                <i class="fa-solid fa-link"></i>
+                ${link.text}
+              </a>
+            `;
+          });
+          extras += '</div>';
+        }
+        
+        // Form info
+        if (content.forms) {
+          extras += `
+            <div class="form-info">
+              <div style="font-weight: 600; margin-bottom: 6px;">
+                <i class="fa-solid fa-rectangle-list"></i>
+                Form detected
+              </div>
+              <div class="form-fields">
+                ${content.forms.fields.map(f => `<div>- ${f.label} (${f.type})</div>`).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
 
       messageEl.innerHTML = `
         <div class="message-avatar">
@@ -590,6 +698,7 @@
             <span class="message-time">${time}</span>
           </div>
           <div class="message-text">${text}</div>
+          ${extras}
         </div>
       `;
 
