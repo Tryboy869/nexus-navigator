@@ -94,6 +94,118 @@
       white-space: nowrap;
     }
 
+    .install-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .install-modal.active {
+      display: flex;
+    }
+
+    .install-modal-content {
+      background: #1a1a24;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 500px;
+      width: 100%;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .install-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .install-modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #e8e8f0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .install-modal-close {
+      background: none;
+      border: none;
+      color: #e8e8f0;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .install-step {
+      background: #2a2a3a;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      border-left: 4px solid #6b8cff;
+    }
+
+    .install-step-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: #6b8cff;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 14px;
+      margin-right: 10px;
+    }
+
+    .install-step-title {
+      font-weight: 600;
+      color: #e8e8f0;
+      margin-bottom: 8px;
+    }
+
+    .install-step-desc {
+      color: #9090a8;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .install-btn-action {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .install-warning {
+      background: rgba(255, 182, 108, 0.15);
+      border: 1px solid rgba(255, 182, 108, 0.3);
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 16px;
+      font-size: 13px;
+      color: #ffb86c;
+      line-height: 1.5;
+    }
+
     .tabs-panel {
       background: #1a1a24;
       border-bottom: 1px solid #2a2a3a;
@@ -562,6 +674,74 @@
       <button class="extension-banner-btn" id="extensionBtn">Install</button>
     </div>
 
+    <div class="install-modal" id="installModal">
+      <div class="install-modal-content">
+        <div class="install-modal-header">
+          <div class="install-modal-title">
+            <i class="fa-solid fa-puzzle-piece"></i>
+            Install Nexus Connector
+          </div>
+          <button class="install-modal-close" id="modalCloseBtn">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="install-step">
+          <div class="install-step-title">
+            <span class="install-step-number">1</span>
+            Download Extension
+          </div>
+          <div class="install-step-desc">
+            The extension files are ready to install on your browser
+          </div>
+          <button class="install-btn-action" onclick="alert('Extension files will be available on GitHub soon!')">
+            <i class="fa-solid fa-download"></i>
+            Download ZIP
+          </button>
+        </div>
+
+        <div class="install-step">
+          <div class="install-step-title">
+            <span class="install-step-number">2</span>
+            Open Chrome Extensions
+          </div>
+          <div class="install-step-desc">
+            Open chrome://extensions/ in a new tab
+          </div>
+          <button class="install-btn-action" onclick="window.open('chrome://extensions/', '_blank')">
+            <i class="fa-solid fa-external-link-alt"></i>
+            Open Extensions Page
+          </button>
+        </div>
+
+        <div class="install-step">
+          <div class="install-step-title">
+            <span class="install-step-number">3</span>
+            Enable Developer Mode
+          </div>
+          <div class="install-step-desc">
+            Toggle "Developer mode" switch in the top right corner
+          </div>
+        </div>
+
+        <div class="install-step">
+          <div class="install-step-title">
+            <span class="install-step-number">4</span>
+            Load Extension
+          </div>
+          <div class="install-step-desc">
+            Click "Load unpacked" and select the downloaded folder
+          </div>
+        </div>
+
+        <div class="install-warning">
+          <i class="fa-solid fa-info-circle"></i>
+          <strong>Why can't I just click "Install"?</strong><br>
+          Chrome security doesn't allow one-click installs from websites. This prevents malicious extensions from being installed without your knowledge.
+        </div>
+      </div>
+    </div>
+
     <div class="tabs-panel" id="tabsPanel">
       <div class="tabs-list" id="tabsList">
         <div style="color: #9090a8; font-size: 13px;">No tabs synced</div>
@@ -715,11 +895,22 @@
       
       banner.classList.remove('success');
       text.textContent = 'Install Nexus Connector to use your authenticated tabs';
-      btn.textContent = 'How to Install';
+      btn.textContent = 'Install';
       btn.onclick = () => {
-        alert('Extension coming soon! For now, the AI uses Deception Engine to navigate public pages.');
+        document.getElementById('installModal').classList.add('active');
       };
     }
+
+    // Close modal
+    document.getElementById('modalCloseBtn').addEventListener('click', () => {
+      document.getElementById('installModal').classList.remove('active');
+    });
+
+    document.getElementById('installModal').addEventListener('click', (e) => {
+      if (e.target.id === 'installModal') {
+        document.getElementById('installModal').classList.remove('active');
+      }
+    });
 
     function showExtensionConnected(tabs) {
       extensionConnected = true;
