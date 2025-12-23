@@ -59,6 +59,90 @@
       padding: 8px;
     }
 
+    .extension-banner {
+      background: rgba(255, 182, 108, 0.15);
+      border: 1px solid rgba(255, 182, 108, 0.3);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .extension-banner.success {
+      background: rgba(112, 214, 163, 0.15);
+      border-color: rgba(112, 214, 163, 0.3);
+    }
+
+    .extension-banner-text {
+      flex: 1;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .extension-banner-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: none;
+      color: #e8e8f0;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tabs-panel {
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a3a;
+      padding: 8px 16px;
+      overflow-x: auto;
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .tabs-panel.active {
+      display: block;
+    }
+
+    .tabs-list {
+      display: flex;
+      gap: 8px;
+      padding: 4px 0;
+    }
+
+    .tab-item {
+      background: #2a2a3a;
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 13px;
+      border: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .tab-item:hover {
+      border-color: #6b8cff;
+    }
+
+    .tab-favicon {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+    }
+
+    .tab-title {
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .sidebar {
       position: fixed;
       top: 0;
@@ -330,6 +414,19 @@
       word-break: break-all;
     }
 
+    .extension-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      background: rgba(112, 214, 163, 0.2);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #70d6a3;
+      margin-top: 6px;
+    }
+
     .links-list {
       margin-top: 10px;
       display: flex;
@@ -349,10 +446,6 @@
       color: #e8e8f0;
     }
 
-    .link-item:hover {
-      background: rgba(107, 140, 255, 0.2);
-    }
-
     .form-info {
       background: rgba(112, 214, 163, 0.1);
       border: 1px solid rgba(112, 214, 163, 0.3);
@@ -360,13 +453,6 @@
       border-radius: 8px;
       margin-top: 10px;
       font-size: 13px;
-    }
-
-    .form-fields {
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
     }
 
     .input-container {
@@ -425,6 +511,7 @@
       .app {
         display: grid;
         grid-template-columns: 280px 1fr;
+        grid-template-rows: auto 1fr;
       }
 
       .mobile-header {
@@ -434,6 +521,19 @@
       .sidebar {
         position: static;
         left: 0;
+        grid-row: 1 / 3;
+      }
+
+      .extension-banner {
+        grid-column: 2;
+      }
+
+      .tabs-panel {
+        grid-column: 2;
+      }
+
+      .chat-container {
+        grid-column: 2;
       }
 
       .overlay {
@@ -452,6 +552,20 @@
       <button class="menu-btn" id="menuBtn">
         <i class="fa-solid fa-bars"></i>
       </button>
+    </div>
+
+    <div class="extension-banner" id="extensionBanner">
+      <div class="extension-banner-text">
+        <i class="fa-solid fa-puzzle-piece"></i>
+        <span id="extensionText">Install extension to use your tabs</span>
+      </div>
+      <button class="extension-banner-btn" id="extensionBtn">Install</button>
+    </div>
+
+    <div class="tabs-panel" id="tabsPanel">
+      <div class="tabs-list" id="tabsList">
+        <div style="color: #9090a8; font-size: 13px;">No tabs synced</div>
+      </div>
     </div>
 
     <div class="overlay" id="overlay"></div>
@@ -491,7 +605,7 @@
           <div class="user-avatar" id="userAvatar">U</div>
           <div>
             <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
-            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
+            <div style="font-size: 11px; color: #9090a8;">v0.2.0-beta</div>
           </div>
         </div>
         <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
@@ -576,6 +690,74 @@
       window.location.href = '/';
     });
 
+    // Extension detection
+    let extensionConnected = false;
+
+    async function checkExtensionAndTabs() {
+      try {
+        const response = await fetch('/api/browser/tabs', { headers });
+        const data = await response.json();
+
+        if (data.success && data.tabs && data.tabs.length > 0) {
+          showExtensionConnected(data.tabs);
+        } else {
+          showExtensionRequired();
+        }
+      } catch (error) {
+        showExtensionRequired();
+      }
+    }
+
+    function showExtensionRequired() {
+      const banner = document.getElementById('extensionBanner');
+      const text = document.getElementById('extensionText');
+      const btn = document.getElementById('extensionBtn');
+      
+      banner.classList.remove('success');
+      text.textContent = 'Install Nexus Connector to use your authenticated tabs';
+      btn.textContent = 'How to Install';
+      btn.onclick = () => {
+        alert('Extension coming soon! For now, the AI uses Deception Engine to navigate public pages.');
+      };
+    }
+
+    function showExtensionConnected(tabs) {
+      extensionConnected = true;
+      const banner = document.getElementById('extensionBanner');
+      const text = document.getElementById('extensionText');
+      const btn = document.getElementById('extensionBtn');
+      
+      banner.classList.add('success');
+      text.innerHTML = `<i class="fa-solid fa-check-circle"></i> Extension connected - ${tabs.length} tabs synced`;
+      btn.style.display = 'none';
+
+      // Show tabs panel
+      displayTabs(tabs);
+    }
+
+    function displayTabs(tabs) {
+      const tabsPanel = document.getElementById('tabsPanel');
+      const tabsList = document.getElementById('tabsList');
+      
+      if (tabs.length === 0) {
+        tabsList.innerHTML = '<div style="color: #9090a8; font-size: 13px;">No tabs open</div>';
+        return;
+      }
+
+      tabsList.innerHTML = tabs.slice(0, 10).map(tab => `
+        <div class="tab-item" title="${tab.url}">
+          ${tab.favIconUrl ? `<img src="${tab.favIconUrl}" class="tab-favicon" alt="">` : '<i class="fa-solid fa-globe"></i>'}
+          <span class="tab-title">${tab.title}</span>
+        </div>
+      `).join('');
+
+      tabsPanel.classList.add('active');
+    }
+
+    // Check every 5 seconds
+    checkExtensionAndTabs();
+    setInterval(checkExtensionAndTabs, 5000);
+
     document.querySelectorAll('.example-card').forEach(card => {
       card.addEventListener('click', () => {
         const example = card.dataset.example;
@@ -645,6 +827,11 @@
       } else {
         text = content.message || 'Réponse reçue';
         
+        // Extension badge
+        if (content.usedExtension) {
+          extras += '<div class="extension-badge"><i class="fa-solid fa-plug"></i> Extension utilisée</div>';
+        }
+        
         // Page info
         if (content.url && content.pageTitle) {
           extras += `
@@ -685,6 +872,15 @@
               </div>
             </div>
           `;
+        }
+
+        // Available tabs
+        if (content.availableTabs && content.availableTabs.length > 0) {
+          extras += '<div class="page-info"><div class="page-info-title">Available tabs:</div>';
+          content.availableTabs.forEach(tab => {
+            extras += `<div style="margin-top: 4px;">- ${tab.title}</div>`;
+          });
+          extras += '</div>';
         }
       }
 
