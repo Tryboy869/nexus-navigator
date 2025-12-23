@@ -23,10 +23,20 @@ class NexusDeceptionEngine {
 
   async initBrowser() {
     if (!this.browser) {
+      // CORRECTION: Force headless en production (pas de serveur X11 sur Render)
+      const isHeadless = process.env.NODE_ENV === 'production' || !process.env.DISPLAY;
+      
       this.browser = await chromium.launch({
-        headless: process.env.BROWSER_HEADLESS === 'true',
-        args: ['--no-sandbox', '--disable-setuid-sandbox']
+        headless: isHeadless,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu'
+        ]
       });
+      
+      console.log(`[Deception Engine] Browser launched in ${isHeadless ? 'HEADLESS' : 'HEADED'} mode`);
     }
     return this.browser;
   }
@@ -429,12 +439,11 @@ export class BackendService {
   constructor() {
     this.db = null;
     this.deceptionEngine = new NexusDeceptionEngine();
-    this.browsers = new Map(); // userId -> browser context (for persistent sessions)
+    this.browsers = new Map();
     this.activeSessions = new Map();
   }
 
   async init() {
-    // Init Turso Database
     this.db = createClient({
       url: process.env.TURSO_DATABASE_URL,
       authToken: process.env.TURSO_AUTH_TOKEN,
@@ -446,7 +455,6 @@ export class BackendService {
   }
 
   async initTables() {
-    // Users
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
@@ -458,7 +466,6 @@ export class BackendService {
       )
     `);
 
-    // API Providers (BYOK)
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS api_providers (
         id TEXT PRIMARY KEY,
@@ -473,7 +480,6 @@ export class BackendService {
       )
     `);
 
-    // Browser Sessions (User-Managed Auth)
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS browser_sessions (
         id TEXT PRIMARY KEY,
@@ -486,7 +492,6 @@ export class BackendService {
       )
     `);
 
-    // Workflows
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS workflows (
         id TEXT PRIMARY KEY,
@@ -503,7 +508,6 @@ export class BackendService {
       )
     `);
 
-    // Usage Stats
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS usage_stats (
         id TEXT PRIMARY KEY,
@@ -516,7 +520,6 @@ export class BackendService {
       )
     `);
 
-    // Indexes
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_workflows_user ON workflows(user_id)`);
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_browser_sessions_user ON browser_sessions(user_id)`);
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_usage_stats_user_date ON usage_stats(user_id, date)`);
@@ -565,7 +568,6 @@ export class BackendService {
       return { success: false, message: 'Invalid credentials' };
     }
 
-    // Update last login
     await this.db.execute({
       sql: 'UPDATE users SET last_login = ? WHERE id = ?',
       args: [Date.now(), user.id]
@@ -634,7 +636,6 @@ export class BackendService {
 
   async fetchAvailableModels(provider, apiKey, apiEndpoint) {
     try {
-      // Groq
       if (provider === 'groq') {
         const response = await fetch('https://api.groq.com/openai/v1/models', {
           headers: { 'Authorization': `Bearer ${apiKey}` }
@@ -655,7 +656,6 @@ export class BackendService {
         };
       }
       
-      // OpenAI
       if (provider === 'openai') {
         const response = await fetch('https://api.openai.com/v1/models', {
           headers: { 'Authorization': `Bearer ${apiKey}` }
@@ -678,9 +678,7 @@ export class BackendService {
         };
       }
       
-      // Anthropic
       if (provider === 'anthropic') {
-        // Anthropic n'a pas d'endpoint /models, on retourne les modèles connus
         return {
           success: true,
           models: [
@@ -691,7 +689,6 @@ export class BackendService {
         };
       }
       
-      // Custom endpoint
       if (apiEndpoint) {
         const response = await fetch(`${apiEndpoint}/models`, {
           headers: { 'Authorization': `Bearer ${apiKey}` }
@@ -731,13 +728,24 @@ export class BackendService {
       fs.mkdirSync(profileDir, { recursive: true });
     }
 
+    // CORRECTION: Force headless pour persistent context aussi
+    const isHeadless = process.env.NODE_ENV === 'production' || !process.env.DISPLAY;
+
     const context = await chromium.launchPersistentContext(profileDir, {
-      headless: process.env.BROWSER_HEADLESS === 'true',
+      headless: isHeadless,
       viewport: { width: 1280, height: 720 },
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu'
+      ]
     });
 
     this.browsers.set(userId, context);
+    console.log(`[Browser] User ${userId} persistent context launched in ${isHeadless ? 'HEADLESS' : 'HEADED'} mode`);
+    
     return context;
   }
 
@@ -755,30 +763,25 @@ export class BackendService {
     const workflowId = nanoid();
     const startTime = Date.now();
 
-    // Create workflow record
     await this.db.execute({
       sql: 'INSERT INTO workflows (id, user_id, prompt, status, created_at) VALUES (?, ?, ?, ?, ?)',
       args: [workflowId, userId, prompt, 'running', startTime]
     });
 
     try {
-      // Get AI provider
       const provider = await this.getActiveProvider(userId);
       if (!provider) {
         throw new Error('No active AI provider configured');
       }
 
-      // Init browser
       const context = await this.initUserBrowser(userId);
       const page = await context.newPage();
 
-      // Execute workflow with AI
       const result = await this.runAIWorkflow(page, prompt, provider);
 
       const endTime = Date.now();
       const duration = endTime - startTime;
 
-      // Update workflow
       await this.db.execute({
         sql: 'UPDATE workflows SET status = ?, result = ?, steps = ?, duration_ms = ?, confidence_level = ?, completed_at = ? WHERE id = ?',
         args: [
@@ -792,7 +795,6 @@ export class BackendService {
         ]
       });
 
-      // Update stats
       await this.updateUsageStats(userId, result.status === 'success');
 
       await page.close();
@@ -827,11 +829,9 @@ export class BackendService {
   }
 
   async runAIWorkflow(page, prompt, provider) {
-    // Use Deception Engine for all navigation
     const steps = [];
     const lowerPrompt = prompt.toLowerCase();
     
-    // Extract URL if present
     const urlMatch = prompt.match(/https?:\/\/[^\s]+/);
     let targetUrl = null;
     
@@ -860,12 +860,10 @@ export class BackendService {
     try {
       steps.push({ action: 'deception_navigate', url: targetUrl, timestamp: Date.now() });
       
-      // Use Deception Engine
       const deceptionResult = await this.deceptionEngine.deceiveAndCapture(targetUrl);
       
       steps.push({ action: 'extract_structure', elements: deceptionResult.stats.totalElements, timestamp: Date.now() });
       
-      // Analyze what user wants
       let responseData = {
         message: `Navigated to ${targetUrl} using Deception Layer`,
         url: deceptionResult.url,
@@ -874,14 +872,12 @@ export class BackendService {
         stats: deceptionResult.stats
       };
       
-      // Search query handling
       if (lowerPrompt.includes('search') || lowerPrompt.includes('find')) {
         const searchQuery = prompt.replace(/google|search|on|for|find/gi, '').trim();
         responseData.message = `Loaded ${targetUrl} - Ready to search for "${searchQuery}"`;
         responseData.searchQuery = searchQuery;
       }
       
-      // Login/Sign in detection
       if (lowerPrompt.includes('sign in') || lowerPrompt.includes('login')) {
         const loginForm = deceptionResult.structure.forms.find(f => 
           f.fields.some(field => field.type === 'password')
@@ -894,7 +890,6 @@ export class BackendService {
         }
       }
       
-      // Navigation links
       if (lowerPrompt.includes('link') || lowerPrompt.includes('find')) {
         responseData.navigation = deceptionResult.structure.navigation;
         responseData.links = deceptionResult.structure.interactive.filter(e => e.type === 'link');
@@ -939,13 +934,11 @@ export class BackendService {
       return { success: false, message: 'No browser session found' };
     }
 
-    // Save session state
     const domain = new URL(siteUrl).hostname;
     const sessionFile = path.join(__dirname, 'browser_profiles', userId, `${domain}.json`);
     
     await context.storageState({ path: sessionFile });
 
-    // Save to DB
     const sessionId = nanoid();
     const now = Date.now();
 
