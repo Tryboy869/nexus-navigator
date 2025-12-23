@@ -1,13 +1,10 @@
-// api.js - NEXUS NAVIGATOR - API Gateway avec Security & Logging + Interactive Browser
+// api.js - NEXUS NAVIGATOR - API Gateway avec Security, Logging & Extension Download
 import express from 'express';
-import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import dotenv from 'dotenv';
+import archiver from 'archiver';
 import { BackendService } from './server.js';
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,7 +12,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
+// Middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(__dirname));
 
@@ -24,14 +21,15 @@ class SecurityLogger {
   constructor() {
     this.logs = [];
     this.maxLogsInMemory = 1000;
+    this.suspiciousIPs = new Map();
     this.rateLimits = new Map();
     this.blockedIPs = new Set();
-
+    
     if (!fs.existsSync('logs')) {
       fs.mkdirSync('logs');
     }
   }
-
+  
   log(level, type, data) {
     const entry = {
       timestamp: new Date().toISOString(),
@@ -39,79 +37,105 @@ class SecurityLogger {
       type,
       ...data
     };
-
+    
     this.logs.push(entry);
     if (this.logs.length > this.maxLogsInMemory) {
       this.logs.shift();
     }
-
+    
     const emoji = {
       INFO: '[INFO]',
       WARN: '[WARN]',
       ERROR: '[ERROR]',
       SECURITY: '[SECURITY]'
     }[level] || '[LOG]';
-
+    
     console.log(`${emoji} [${type}] ${JSON.stringify(data)}`);
-
+    
     this.writeToFile(level, entry);
   }
-
+  
   writeToFile(level, entry) {
     const date = new Date().toISOString().split('T')[0];
     const logLine = `[${entry.timestamp}] [${entry.level}] [${entry.type}] ${JSON.stringify(entry)}\n`;
-
+    
     fs.appendFileSync(`logs/api-${date}.log`, logLine);
-
+    
     if (level === 'SECURITY') {
       fs.appendFileSync(`logs/security-${date}.log`, logLine);
     }
-
+    
     if (level === 'ERROR') {
       fs.appendFileSync(`logs/errors-${date}.log`, logLine);
     }
   }
-
-  info(type, data) { this.log('INFO', type, data); }
-  warn(type, data) { this.log('WARN', type, data); }
-  error(type, data) { this.log('ERROR', type, data); }
-  security(type, data) { this.log('SECURITY', type, data); }
-
+  
+  info(type, data) {
+    this.log('INFO', type, data);
+  }
+  
+  warn(type, data) {
+    this.log('WARN', type, data);
+  }
+  
+  error(type, data) {
+    this.log('ERROR', type, data);
+  }
+  
+  security(type, data) {
+    this.log('SECURITY', type, data);
+  }
+  
   checkRateLimit(identifier, limit = 100, windowMs = 15 * 60 * 1000) {
     const now = Date.now();
-
+    
     if (!this.rateLimits.has(identifier)) {
       this.rateLimits.set(identifier, []);
     }
-
+    
     const requests = this.rateLimits.get(identifier);
     const validRequests = requests.filter(time => now - time < windowMs);
-
+    
     if (validRequests.length >= limit) {
-      this.security('RATE_LIMIT_EXCEEDED', { identifier, requests: validRequests.length, limit });
+      this.security('RATE_LIMIT_EXCEEDED', {
+        identifier,
+        requests: validRequests.length,
+        limit
+      });
       return false;
     }
-
+    
     validRequests.push(now);
     this.rateLimits.set(identifier, validRequests);
-
+    
     if (validRequests.length >= limit * 0.8) {
-      this.warn('RATE_LIMIT_WARNING', { identifier, requests: validRequests.length, limit });
+      this.warn('RATE_LIMIT_WARNING', {
+        identifier,
+        requests: validRequests.length,
+        limit
+      });
     }
-
+    
     return true;
   }
-
+  
   detectSQLInjection(input) {
     const sqlPatterns = [
       /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|UNION)\b)/i,
       /(--|\#|\/\*|\*\/)/,
-      /(\bOR\b.*=.*\bOR\b)/i
+      /(\bOR\b.*=.*\bOR\b)/i,
+      /('|"|;|\)|\()/
     ];
-
-    return sqlPatterns.some(pattern => pattern.test(input));
+    
+    for (const pattern of sqlPatterns) {
+      if (pattern.test(input)) {
+        return true;
+      }
+    }
+    
+    return false;
   }
-
+  
   detectXSS(input) {
     const xssPatterns = [
       /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
@@ -119,36 +143,42 @@ class SecurityLogger {
       /on\w+\s*=\s*["'][^"']*["']/gi,
       /<iframe/gi
     ];
-
-    return xssPatterns.some(pattern => pattern.test(input));
+    
+    for (const pattern of xssPatterns) {
+      if (pattern.test(input)) {
+        return true;
+      }
+    }
+    
+    return false;
   }
-
+  
   validateRequest(req) {
     const ip = req.ip || req.connection.remoteAddress;
-
+    
     if (this.blockedIPs.has(ip)) {
       this.security('BLOCKED_IP_ATTEMPT', { ip, endpoint: req.path });
       return { valid: false, reason: 'IP blocked' };
     }
-
+    
     if (!this.checkRateLimit(ip, 100, 15 * 60 * 1000)) {
       return { valid: false, reason: 'Rate limit exceeded' };
     }
-
+    
     if (req.body && JSON.stringify(req.body).length > 10 * 1024 * 1024) {
       this.warn('LARGE_PAYLOAD', { ip, size: JSON.stringify(req.body).length });
       return { valid: false, reason: 'Payload too large' };
     }
-
+    
     const checkObject = (obj) => {
       for (const [key, value] of Object.entries(obj)) {
         if (typeof value === 'string') {
           if (this.detectSQLInjection(value)) {
-            this.security('SQL_INJECTION_ATTEMPT', { ip, field: key });
+            this.security('SQL_INJECTION_ATTEMPT', { ip, field: key, value: value.substring(0, 100) });
             return false;
           }
           if (this.detectXSS(value)) {
-            this.security('XSS_ATTEMPT', { ip, field: key });
+            this.security('XSS_ATTEMPT', { ip, field: key, value: value.substring(0, 100) });
             return false;
           }
         } else if (typeof value === 'object' && value !== null) {
@@ -157,23 +187,28 @@ class SecurityLogger {
       }
       return true;
     };
-
+    
     if (req.body && !checkObject(req.body)) {
       return { valid: false, reason: 'Malicious content detected' };
     }
-
+    
     return { valid: true };
   }
-
-  blockIP(ip, reason) {
+  
+  blockIP(ip, reason, durationMs = 24 * 60 * 60 * 1000) {
     this.blockedIPs.add(ip);
-    this.security('IP_BLOCKED', { ip, reason });
+    this.security('IP_BLOCKED', { ip, reason, duration: durationMs });
+    
+    setTimeout(() => {
+      this.blockedIPs.delete(ip);
+      this.info('IP_UNBLOCKED', { ip });
+    }, durationMs);
   }
-
+  
   getStats() {
     const last24h = Date.now() - 24 * 60 * 60 * 1000;
     const recentLogs = this.logs.filter(l => new Date(l.timestamp) > last24h);
-
+    
     return {
       total: recentLogs.length,
       byLevel: {
@@ -182,6 +217,10 @@ class SecurityLogger {
         ERROR: recentLogs.filter(l => l.level === 'ERROR').length,
         SECURITY: recentLogs.filter(l => l.level === 'SECURITY').length
       },
+      byType: recentLogs.reduce((acc, log) => {
+        acc[log.type] = (acc[log.type] || 0) + 1;
+        return acc;
+      }, {}),
       blockedIPs: Array.from(this.blockedIPs),
       topIPs: [...this.rateLimits.entries()]
         .map(([ip, requests]) => ({ ip, requests: requests.length }))
@@ -189,7 +228,7 @@ class SecurityLogger {
         .slice(0, 10)
     };
   }
-
+  
   getRecentLogs(limit = 100) {
     return this.logs.slice(-limit).reverse();
   }
@@ -197,54 +236,55 @@ class SecurityLogger {
 
 const securityLogger = new SecurityLogger();
 
-// Security Middleware
+// Middleware de Sécurité
 app.use((req, res, next) => {
   const startTime = Date.now();
   const ip = req.ip || req.connection.remoteAddress;
   const userId = req.headers['x-user-id'] || 'anonymous';
-
+  
   const validation = securityLogger.validateRequest(req);
-
+  
   if (!validation.valid) {
     securityLogger.security('REQUEST_BLOCKED', {
-      ip, userId, method: req.method, endpoint: req.path, reason: validation.reason
+      ip,
+      userId,
+      method: req.method,
+      endpoint: req.path,
+      reason: validation.reason
     });
-    return res.status(403).json({ success: false, message: 'Request blocked for security reasons' });
+    
+    return res.status(403).json({
+      success: false,
+      message: 'Request blocked for security reasons'
+    });
   }
-
+  
   securityLogger.info('API_REQUEST', {
-    ip, userId, method: req.method, endpoint: req.path
+    ip,
+    userId,
+    method: req.method,
+    endpoint: req.path,
+    userAgent: req.headers['user-agent']
   });
-
+  
   const originalSend = res.send;
   res.send = function(data) {
     const duration = Date.now() - startTime;
+    
     securityLogger.info('API_RESPONSE', {
-      ip, userId, method: req.method, endpoint: req.path, statusCode: res.statusCode, duration
+      ip,
+      userId,
+      method: req.method,
+      endpoint: req.path,
+      statusCode: res.statusCode,
+      duration
     });
+    
     originalSend.call(this, data);
   };
-
+  
   next();
 });
-
-// Auth Middleware
-function authMiddleware(req, res, next) {
-  const token = req.headers.authorization?.replace('Bearer ', '');
-
-  if (!token) {
-    return res.status(401).json({ success: false, message: 'No token provided' });
-  }
-
-  const verification = backend.verifyToken(token);
-  if (!verification.success) {
-    return res.status(401).json({ success: false, message: 'Invalid token' });
-  }
-
-  req.userId = verification.userId;
-  req.userEmail = verification.email;
-  next();
-}
 
 // Backend Service
 let backend;
@@ -261,36 +301,41 @@ async function initBackend() {
   }
 }
 
-// Serve Frontend
+// Auth Middleware
+function requireAuth(req, res, next) {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'No token provided' });
+  }
+  
+  const verification = backend.verifyToken(token);
+  
+  if (!verification.success) {
+    return res.status(401).json({ success: false, message: 'Invalid token' });
+  }
+  
+  req.userId = verification.userId;
+  req.userEmail = verification.email;
+  next();
+}
+
+// ============================================
+// ROUTES PUBLIQUES
+// ============================================
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.get('/dashboard.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'dashboard.html'));
+app.get('/health', (req, res) => {
+  const health = backend.healthCheck();
+  res.json(health);
 });
 
-app.get('/chat.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'chat.html'));
-});
-
-app.get('/config.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'config.html'));
-});
-
-app.get('/historique.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'historique.html'));
-});
-
-app.get('/sessions.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'sessions.html'));
-});
-
-app.get('/admin.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'admin.html'));
-});
-
-// ==================== AUTH ROUTES ====================
+// ============================================
+// AUTH ROUTES
+// ============================================
 
 app.post('/api/auth/register', async (req, res) => {
   try {
@@ -298,7 +343,7 @@ app.post('/api/auth/register', async (req, res) => {
     const result = await backend.register(email, password);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/auth/register', error: error.message });
+    securityLogger.error('AUTH_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -309,182 +354,253 @@ app.post('/api/auth/login', async (req, res) => {
     const result = await backend.login(email, password);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/auth/login', error: error.message });
+    securityLogger.error('AUTH_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// ==================== API PROVIDERS ====================
+// ============================================
+// EXTENSION ROUTES
+// ============================================
 
-app.post('/api/providers', authMiddleware, async (req, res) => {
+// Route de téléchargement de l'extension
+app.get('/api/extension/download', (req, res) => {
+  securityLogger.info('EXTENSION_DOWNLOAD', {
+    ip: req.ip,
+    userAgent: req.headers['user-agent']
+  });
+
+  // Headers pour téléchargement
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', 'attachment; filename="nexus-connector.zip"');
+
+  // Créer archive ZIP
+  const archive = archiver('zip', {
+    zlib: { level: 9 }
+  });
+
+  // Gérer erreurs
+  archive.on('error', (err) => {
+    securityLogger.error('ARCHIVE_ERROR', {
+      error: err.message
+    });
+    res.status(500).send('Error creating archive');
+  });
+
+  // Pipe vers response
+  archive.pipe(res);
+
+  // Chemin du dossier extension
+  const extensionDir = path.join(__dirname, 'extension');
+
+  // Vérifier que le dossier existe
+  if (!fs.existsSync(extensionDir)) {
+    securityLogger.error('EXTENSION_DIR_NOT_FOUND', {
+      path: extensionDir
+    });
+    return res.status(404).send('Extension files not found');
+  }
+
+  // Fichiers essentiels
+  const essentialFiles = [
+    'manifest.json',
+    'background.js',
+    'content.js',
+    'popup.html',
+    'popup.js',
+    'README.md'
+  ];
+
+  // Ajouter fichiers essentiels
+  essentialFiles.forEach(file => {
+    const filePath = path.join(extensionDir, file);
+    if (fs.existsSync(filePath)) {
+      archive.file(filePath, { name: file });
+    } else {
+      securityLogger.warn('FILE_NOT_FOUND', { file });
+    }
+  });
+
+  // Ajouter icônes si elles existent
+  const iconSizes = [16, 48, 128];
+  iconSizes.forEach(size => {
+    const iconPath = path.join(extensionDir, `icon${size}.png`);
+    if (fs.existsSync(iconPath)) {
+      archive.file(iconPath, { name: `icon${size}.png` });
+    }
+  });
+
+  // Finaliser l'archive
+  archive.finalize();
+});
+
+// Récupérer les onglets synchronisés
+app.get('/api/browser/tabs', requireAuth, async (req, res) => {
+  try {
+    const tabs = backend.getUserTabs(req.userId);
+    res.json({ success: true, tabs });
+  } catch (error) {
+    securityLogger.error('TABS_ERROR', { error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============================================
+// API PROVIDERS ROUTES
+// ============================================
+
+app.post('/api/providers', requireAuth, async (req, res) => {
   try {
     const { provider, apiKey, apiEndpoint, model } = req.body;
     const result = await backend.addProvider(req.userId, provider, apiKey, apiEndpoint, model);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/providers', error: error.message });
+    securityLogger.error('PROVIDER_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-app.get('/api/providers', authMiddleware, async (req, res) => {
+app.get('/api/providers', requireAuth, async (req, res) => {
   try {
     const result = await backend.getProviders(req.userId);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/providers', error: error.message });
+    securityLogger.error('PROVIDER_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-app.delete('/api/providers/:id', authMiddleware, async (req, res) => {
+app.delete('/api/providers/:id', requireAuth, async (req, res) => {
   try {
     const result = await backend.deleteProvider(req.userId, req.params.id);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/providers/:id', error: error.message });
+    securityLogger.error('PROVIDER_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-app.post('/api/providers/fetch-models', authMiddleware, async (req, res) => {
+app.post('/api/providers/test', requireAuth, async (req, res) => {
   try {
     const { provider, apiKey, apiEndpoint } = req.body;
     const result = await backend.fetchAvailableModels(provider, apiKey, apiEndpoint);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/providers/fetch-models', error: error.message });
+    securityLogger.error('PROVIDER_TEST_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// ==================== WORKFLOWS ====================
+// ============================================
+// WORKFLOWS ROUTES
+// ============================================
 
-app.post('/api/workflows', authMiddleware, async (req, res) => {
+app.post('/api/workflows', requireAuth, async (req, res) => {
   try {
     const { prompt } = req.body;
     const result = await backend.executeWorkflow(req.userId, prompt);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/workflows', error: error.message });
+    securityLogger.error('WORKFLOW_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-app.get('/api/workflows', authMiddleware, async (req, res) => {
+app.get('/api/workflows', requireAuth, async (req, res) => {
   try {
-    const result = await backend.getWorkflows(req.userId);
+    const limit = parseInt(req.query.limit) || 50;
+    const result = await backend.getWorkflows(req.userId, limit);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/workflows', error: error.message });
+    securityLogger.error('WORKFLOW_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-app.get('/api/workflows/:id', authMiddleware, async (req, res) => {
+app.get('/api/workflows/:id', requireAuth, async (req, res) => {
   try {
     const result = await backend.getWorkflowDetails(req.userId, req.params.id);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/workflows/:id', error: error.message });
+    securityLogger.error('WORKFLOW_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// ==================== BROWSER AUTH (NOUVEAU) ====================
+// ============================================
+// SESSIONS & STATS ROUTES
+// ============================================
 
-app.get('/api/browser/tabs', authMiddleware, async (req, res) => {
-  try {
-    const tabs = backend.getUserTabs(req.userId);
-    res.json({ success: true, tabs });
-  } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/browser/tabs', error: error.message });
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-app.post('/api/browser/open-interactive', authMiddleware, async (req, res) => {
-  try {
-    const { url } = req.body;
-    const result = await backend.openInteractiveBrowser(req.userId, url);
-    res.json(result);
-  } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/browser/open-interactive', error: error.message });
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-app.post('/api/browser/capture-session', authMiddleware, async (req, res) => {
-  try {
-    const { siteUrl } = req.body;
-    const result = await backend.captureAuthSession(req.userId, siteUrl);
-    res.json(result);
-  } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/browser/capture-session', error: error.message });
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-app.get('/api/browser/sessions', authMiddleware, async (req, res) => {
+app.get('/api/browser/sessions', requireAuth, async (req, res) => {
   try {
     const result = await backend.getBrowserSessions(req.userId);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/browser/sessions', error: error.message });
+    securityLogger.error('SESSIONS_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// ==================== STATS ====================
-
-app.get('/api/stats', authMiddleware, async (req, res) => {
+app.get('/api/stats/user', requireAuth, async (req, res) => {
   try {
     const result = await backend.getUserStats(req.userId);
     res.json(result);
   } catch (error) {
-    securityLogger.error('API_ERROR', { endpoint: '/api/stats', error: error.message });
+    securityLogger.error('STATS_ERROR', { error: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// ==================== ADMIN ====================
+// ============================================
+// ADMIN ROUTES
+// ============================================
 
 app.get('/api/admin/logs', (req, res) => {
   const adminKey = req.headers['x-admin-key'];
-
+  
   if (adminKey !== process.env.ADMIN_KEY) {
-    securityLogger.security('UNAUTHORIZED_ADMIN_ACCESS', { ip: req.ip, endpoint: '/api/admin/logs' });
+    securityLogger.security('UNAUTHORIZED_ADMIN_ACCESS', {
+      ip: req.ip,
+      endpoint: '/api/admin/logs'
+    });
     return res.status(403).json({ success: false, message: 'Unauthorized' });
   }
-
+  
   const logs = securityLogger.getRecentLogs(500);
   res.json({ success: true, logs });
 });
 
 app.get('/api/admin/stats', (req, res) => {
   const adminKey = req.headers['x-admin-key'];
-
+  
   if (adminKey !== process.env.ADMIN_KEY) {
-    securityLogger.security('UNAUTHORIZED_ADMIN_ACCESS', { ip: req.ip, endpoint: '/api/admin/stats' });
+    securityLogger.security('UNAUTHORIZED_ADMIN_ACCESS', {
+      ip: req.ip,
+      endpoint: '/api/admin/stats'
+    });
     return res.status(403).json({ success: false, message: 'Unauthorized' });
   }
-
+  
   const stats = securityLogger.getStats();
   res.json({ success: true, stats });
 });
 
-// ==================== HEALTH ====================
-
-app.get('/api/health', async (req, res) => {
-  try {
-    const result = backend.healthCheck();
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+app.post('/api/admin/block-ip', (req, res) => {
+  const adminKey = req.headers['x-admin-key'];
+  
+  if (adminKey !== process.env.ADMIN_KEY) {
+    return res.status(403).json({ success: false, message: 'Unauthorized' });
   }
+  
+  const { ip, reason } = req.body;
+  securityLogger.blockIP(ip, reason);
+  res.json({ success: true, message: `IP ${ip} blocked` });
 });
 
-// Error Handlers
+// ============================================
+// ERROR HANDLERS
+// ============================================
+
 app.use((err, req, res, next) => {
   securityLogger.error('UNHANDLED_ERROR', {
     error: err.message,
@@ -503,31 +619,33 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
 });
 
-// Start Server with WebSocket
+// ============================================
+// START SERVER
+// ============================================
+
 async function startServer() {
   await initBackend();
-
+  
   const server = app.listen(PORT, '0.0.0.0', () => {
     securityLogger.info('SYSTEM', {
       message: 'Server started',
       port: PORT,
       environment: process.env.NODE_ENV || 'development'
     });
-
+    
     console.log(`
 ===============================================================
-   NEXUS NAVIGATOR v0.1.0-beta + NEXUS CONNECTOR
-   HTTP:       http://0.0.0.0:${PORT}
-   WebSocket:  ws://0.0.0.0:${PORT} (for extension)
-   Frontend:   *.html (multi-pages)
+   NEXUS NAVIGATOR - Secure API Gateway
+   Server:     http://0.0.0.0:${PORT}
+   Pages:      *.html (multi-pages)
+   Extension:  Download at /api/extension/download
    Security:   Active (Rate Limit, Validation)
    Logging:    logs/* (security, api, errors)
-   Extension:  Ready for connection
 ===============================================================
     `);
   });
 
-  // Initialize WebSocket for extension
+  // Initialiser WebSocket
   backend.initWebSocket(server);
 }
 
@@ -542,4 +660,5 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 
+// Launch
 startServer();
