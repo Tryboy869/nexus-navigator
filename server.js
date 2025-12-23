@@ -1,4 +1,4 @@
-// server.js - NEXUS NAVIGATOR - Backend avec Turso Database + Deception Engine
+// server.js - NEXUS NAVIGATOR - Backend avec Turso Database + Deception Engine + LLM
 import { createClient } from '@libsql/client';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -23,7 +23,6 @@ class NexusDeceptionEngine {
 
   async initBrowser() {
     if (!this.browser) {
-      // CORRECTION: Force headless en production (pas de serveur X11 sur Render)
       const isHeadless = process.env.NODE_ENV === 'production' || !process.env.DISPLAY;
       
       this.browser = await chromium.launch({
@@ -54,7 +53,6 @@ class NexusDeceptionEngine {
     this.textStream = [];
 
     try {
-      // Setup deception layers
       await this.setupResourceInterception(page);
       await this.setupRenderingDeception(page);
       await this.setupTextCapture(page);
@@ -103,7 +101,6 @@ class NexusDeceptionEngine {
       const resourceType = route.request().resourceType();
       const url = route.request().url();
 
-      // Block images (90% bandwidth saved)
       if (resourceType === 'image') {
         route.fulfill({
           status: 200,
@@ -113,7 +110,6 @@ class NexusDeceptionEngine {
         return;
       }
 
-      // Block CSS (faster rendering)
       if (resourceType === 'stylesheet') {
         route.fulfill({
           status: 200,
@@ -123,13 +119,11 @@ class NexusDeceptionEngine {
         return;
       }
 
-      // Block fonts
       if (resourceType === 'font') {
         route.abort('blockedbyclient');
         return;
       }
 
-      // Block tracking
       if (url.includes('analytics') || url.includes('tracking') || url.includes('ads')) {
         route.abort('blockedbyclient');
         return;
@@ -141,7 +135,6 @@ class NexusDeceptionEngine {
 
   async setupRenderingDeception(page) {
     await page.addInitScript(() => {
-      // Fake visibility
       Object.defineProperty(document, 'hidden', {
         get: () => false
       });
@@ -150,14 +143,12 @@ class NexusDeceptionEngine {
         get: () => 'visible'
       });
 
-      // Fake requestAnimationFrame
       let rafId = 0;
       window.requestAnimationFrame = (callback) => {
         setTimeout(() => callback(performance.now()), 16);
         return ++rafId;
       };
 
-      // Fake IntersectionObserver (triggers lazy loading)
       window.IntersectionObserver = class FakeIntersectionObserver {
         constructor(callback) {
           this.callback = callback;
@@ -175,7 +166,6 @@ class NexusDeceptionEngine {
         disconnect() {}
       };
 
-      // Fake ResizeObserver
       window.ResizeObserver = class FakeResizeObserver {
         observe() {}
         unobserve() {}
@@ -432,6 +422,114 @@ class NexusDeceptionEngine {
 }
 
 // ============================================
+// LLM INTEGRATION
+// ============================================
+
+async function callLLM(provider, prompt, lmdom) {
+  const systemPrompt = `You are Nexus Navigator AI, a web automation assistant.
+
+The user asked you to navigate a website. You have successfully captured the page structure using the Deception Engine.
+
+Below is the LMDOM (LLM-optimized DOM) of the page you visited:
+
+${lmdom}
+
+Based on this page structure, answer the user's question intelligently and concisely.
+
+Rules:
+- Be conversational and friendly
+- Extract specific information from the LMDOM
+- If asked about links, list them with their URLs
+- If asked about forms, describe the fields
+- If asked about content, summarize what you see
+- Always cite the specific elements you're referring to`;
+
+  try {
+    if (provider.provider === 'groq') {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${provider.api_key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: provider.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: prompt }
+          ],
+          temperature: 0.7,
+          max_tokens: 1000
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Groq API error: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data.choices[0].message.content;
+    }
+
+    if (provider.provider === 'openai') {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${provider.api_key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: provider.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: prompt }
+          ],
+          temperature: 0.7,
+          max_tokens: 1000
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`OpenAI API error: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data.choices[0].message.content;
+    }
+
+    if (provider.provider === 'anthropic') {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'x-api-key': provider.api_key,
+          'anthropic-version': '2023-06-01',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: provider.model,
+          max_tokens: 1000,
+          messages: [
+            { role: 'user', content: `${systemPrompt}\n\nUser question: ${prompt}` }
+          ]
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Anthropic API error: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data.content[0].text;
+    }
+
+    throw new Error('Unsupported provider');
+  } catch (error) {
+    console.error('[LLM] Error:', error);
+    throw error;
+  }
+}
+
+// ============================================
 // BACKEND SERVICE
 // ============================================
 
@@ -441,6 +539,7 @@ export class BackendService {
     this.deceptionEngine = new NexusDeceptionEngine();
     this.browsers = new Map();
     this.activeSessions = new Map();
+    this.lastPageCapture = new Map(); // Store last LMDOM per user
   }
 
   async init() {
@@ -728,7 +827,6 @@ export class BackendService {
       fs.mkdirSync(profileDir, { recursive: true });
     }
 
-    // CORRECTION: Force headless pour persistent context aussi
     const isHeadless = process.env.NODE_ENV === 'production' || !process.env.DISPLAY;
 
     const context = await chromium.launchPersistentContext(profileDir, {
@@ -757,7 +855,7 @@ export class BackendService {
     }
   }
 
-  // ==================== WORKFLOW EXECUTION ====================
+  // ==================== WORKFLOW EXECUTION WITH LLM ====================
 
   async executeWorkflow(userId, prompt) {
     const workflowId = nanoid();
@@ -771,13 +869,10 @@ export class BackendService {
     try {
       const provider = await this.getActiveProvider(userId);
       if (!provider) {
-        throw new Error('No active AI provider configured');
+        throw new Error('No active AI provider configured. Go to Configuration and add one (Groq is free!)');
       }
 
-      const context = await this.initUserBrowser(userId);
-      const page = await context.newPage();
-
-      const result = await this.runAIWorkflow(page, prompt, provider);
+      const result = await this.runAIWorkflow(userId, prompt, provider);
 
       const endTime = Date.now();
       const duration = endTime - startTime;
@@ -796,8 +891,6 @@ export class BackendService {
       });
 
       await this.updateUsageStats(userId, result.status === 'success');
-
-      await page.close();
 
       return {
         success: true,
@@ -828,29 +921,74 @@ export class BackendService {
     }
   }
 
-  async runAIWorkflow(page, prompt, provider) {
+  async runAIWorkflow(userId, prompt, provider) {
     const steps = [];
     const lowerPrompt = prompt.toLowerCase();
     
+    // Check if user is asking a question about the last page visited
+    const questionKeywords = ['quel', 'what', 'qui', 'who', 'où', 'where', 'comment', 'how', 'pourquoi', 'why'];
+    const isQuestion = questionKeywords.some(kw => lowerPrompt.includes(kw));
+    
+    if (isQuestion && this.lastPageCapture.has(userId)) {
+      // User is asking about the last page - use LLM to answer
+      const lastCapture = this.lastPageCapture.get(userId);
+      
+      steps.push({ 
+        action: 'llm_answer', 
+        question: prompt,
+        timestamp: Date.now() 
+      });
+      
+      try {
+        const answer = await callLLM(provider, prompt, lastCapture.lmdom);
+        
+        return {
+          status: 'success',
+          data: {
+            message: answer,
+            pageTitle: lastCapture.pageTitle,
+            url: lastCapture.url
+          },
+          steps,
+          confidence: 'HIGH'
+        };
+      } catch (error) {
+        return {
+          status: 'error',
+          data: {
+            message: 'Failed to analyze page: ' + error.message
+          },
+          steps,
+          confidence: 'LOW'
+        };
+      }
+    }
+    
+    // Extract URL from prompt
     const urlMatch = prompt.match(/https?:\/\/[^\s]+/);
     let targetUrl = null;
     
-    if (lowerPrompt.includes('github')) {
-      targetUrl = 'https://github.com';
+    if (urlMatch) {
+      targetUrl = urlMatch[0];
+    } else if (lowerPrompt.includes('github')) {
+      // Check if there's a specific GitHub path
+      const githubPathMatch = prompt.match(/github\.com\/[\w\-]+/i);
+      if (githubPathMatch) {
+        targetUrl = 'https://' + githubPathMatch[0];
+      } else {
+        targetUrl = 'https://github.com';
+      }
     } else if (lowerPrompt.includes('google')) {
       targetUrl = 'https://www.google.com';
     } else if (lowerPrompt.includes('stack overflow')) {
       targetUrl = 'https://stackoverflow.com';
-    } else if (urlMatch) {
-      targetUrl = urlMatch[0];
     }
     
     if (!targetUrl) {
       return {
         status: 'partial',
         data: {
-          message: 'Please provide a URL or website name',
-          suggestion: 'Try: "Go to GitHub" or "Search Python on Google"'
+          message: 'Please provide a URL or website name. Examples: "Go to GitHub", "Visit https://example.com", or ask a question about the last page I visited.'
         },
         steps,
         confidence: 'LOW'
@@ -862,42 +1000,38 @@ export class BackendService {
       
       const deceptionResult = await this.deceptionEngine.deceiveAndCapture(targetUrl);
       
-      steps.push({ action: 'extract_structure', elements: deceptionResult.stats.totalElements, timestamp: Date.now() });
+      steps.push({ 
+        action: 'extract_structure', 
+        elements: deceptionResult.stats.totalElements, 
+        timestamp: Date.now() 
+      });
       
-      let responseData = {
-        message: `Navigated to ${targetUrl} using Deception Layer`,
-        url: deceptionResult.url,
-        pageTitle: deceptionResult.structure.title,
+      // Store this capture for future questions
+      this.lastPageCapture.set(userId, {
         lmdom: deceptionResult.lmdom,
-        stats: deceptionResult.stats
-      };
+        pageTitle: deceptionResult.structure.title,
+        url: deceptionResult.url,
+        structure: deceptionResult.structure,
+        timestamp: Date.now()
+      });
       
-      if (lowerPrompt.includes('search') || lowerPrompt.includes('find')) {
-        const searchQuery = prompt.replace(/google|search|on|for|find/gi, '').trim();
-        responseData.message = `Loaded ${targetUrl} - Ready to search for "${searchQuery}"`;
-        responseData.searchQuery = searchQuery;
-      }
+      // Use LLM to generate intelligent response
+      steps.push({ action: 'llm_analysis', timestamp: Date.now() });
       
-      if (lowerPrompt.includes('sign in') || lowerPrompt.includes('login')) {
-        const loginForm = deceptionResult.structure.forms.find(f => 
-          f.fields.some(field => field.type === 'password')
-        );
-        
-        if (loginForm) {
-          responseData.message = 'Found login form';
-          responseData.loginForm = loginForm;
-          responseData.needsAuth = true;
-        }
-      }
-      
-      if (lowerPrompt.includes('link') || lowerPrompt.includes('find')) {
-        responseData.navigation = deceptionResult.structure.navigation;
-        responseData.links = deceptionResult.structure.interactive.filter(e => e.type === 'link');
-      }
+      const llmPrompt = `The user said: "${prompt}"\n\nProvide a helpful, conversational response based on what you found on the page.`;
+      const llmResponse = await callLLM(provider, llmPrompt, deceptionResult.lmdom);
       
       return {
         status: 'success',
-        data: responseData,
+        data: {
+          message: llmResponse,
+          url: deceptionResult.url,
+          pageTitle: deceptionResult.structure.title,
+          stats: deceptionResult.stats,
+          // Include key findings for frontend display
+          navigation: deceptionResult.structure.navigation.slice(0, 10),
+          forms: deceptionResult.structure.forms.length > 0 ? deceptionResult.structure.forms[0] : null
+        },
         steps,
         confidence: 'HIGH'
       };
