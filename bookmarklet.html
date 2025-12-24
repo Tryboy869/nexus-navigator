@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookmarklet - Nexus Navigator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: white;
+      text-decoration: none;
+      font-size: 14px;
+      margin-bottom: 20px;
+      opacity: 0.9;
+      transition: opacity 0.2s;
+    }
+    
+    .back-btn:hover {
+      opacity: 1;
+    }
+    
+    .header {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      padding: 30px;
+      margin-bottom: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+    
+    h1 {
+      font-size: 28px;
+      color: #2d3748;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .subtitle {
+      color: #718096;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 16px;
+      padding: 25px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+    
+    .card h2 {
+      font-size: 20px;
+      color: #2d3748;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .bookmarklet-link {
+      display: block;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      text-decoration: none;
+      padding: 16px 24px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 16px;
+      text-align: center;
+      margin: 20px 0;
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+      transition: transform 0.2s;
+    }
+    
+    .bookmarklet-link:hover {
+      transform: translateY(-2px);
+    }
+    
+    .bookmarklet-link:active {
+      transform: translateY(0);
+    }
+    
+    .step {
+      background: #f7fafc;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border-left: 4px solid #667eea;
+    }
+    
+    .step-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      background: #667eea;
+      color: white;
+      border-radius: 50%;
+      font-weight: 700;
+      margin-right: 12px;
+    }
+    
+    .step-title {
+      font-weight: 600;
+      color: #2d3748;
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+    
+    .step-desc {
+      color: #718096;
+      font-size: 14px;
+      line-height: 1.6;
+      margin-left: 44px;
+    }
+    
+    .warning {
+      background: rgba(255, 182, 108, 0.15);
+      border: 2px solid rgba(255, 182, 108, 0.3);
+      border-radius: 12px;
+      padding: 15px;
+      margin-top: 20px;
+      font-size: 14px;
+      color: #744210;
+      line-height: 1.5;
+    }
+    
+    .success {
+      background: rgba(72, 187, 120, 0.15);
+      border: 2px solid rgba(72, 187, 120, 0.3);
+      border-radius: 12px;
+      padding: 15px;
+      margin-top: 20px;
+      font-size: 14px;
+      color: #22543d;
+      line-height: 1.5;
+    }
+    
+    code {
+      background: #2d3748;
+      color: #48bb78;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: 'Monaco', 'Courier New', monospace;
+    }
+    
+    .video-placeholder {
+      background: #2d3748;
+      border-radius: 12px;
+      padding: 60px 20px;
+      text-align: center;
+      color: white;
+      margin: 20px 0;
+    }
+    
+    .video-placeholder i {
+      font-size: 48px;
+      margin-bottom: 15px;
+      opacity: 0.5;
+    }
+    
+    @media (max-width: 768px) {
+      .step-desc {
+        margin-left: 0;
+        margin-top: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/dashboard.html" class="back-btn">
+      <i class="fa-solid fa-arrow-left"></i>
+      Back to Dashboard
+    </a>
+    
+    <div class="header">
+      <h1>
+        <i class="fa-solid fa-bookmark"></i>
+        Cookie Bookmarklet
+      </h1>
+      <p class="subtitle">
+        One-click cookie import from any authenticated website. Works on mobile and desktop!
+      </p>
+    </div>
+    
+    <div class="card">
+      <h2>
+        <i class="fa-solid fa-download"></i>
+        Install the Bookmarklet
+      </h2>
+      
+      <div class="success">
+        <i class="fa-solid fa-circle-info"></i>
+        <strong>Mobile users:</strong> Long-press the button below and select "Add to Bookmarks" or "Add Bookmark"
+      </div>
+      
+      <a href="javascript:(function(){const c=document.cookie;const d=window.location.hostname;if(!c){alert('No cookies found on this page!');return;}window.location.href='https://nexus-navigator.onrender.com/import-cookies.html?data='+encodeURIComponent(c)+'&domain='+d;})();" 
+         class="bookmarklet-link"
+         onclick="alert('📱 On mobile: Long-press this button and add to bookmarks!\n\n💻 On desktop: Drag this button to your bookmarks bar!'); return false;">
+        <i class="fa-solid fa-cookie-bite"></i>
+        📤 Export to Nexus
+      </a>
+      
+      <div class="warning">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <strong>Installation tip:</strong> Add this to your favorites/bookmarks. Don't click it here - save it first!
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>
+        <i class="fa-solid fa-mobile-screen"></i>
+        Mobile Installation (iOS/Android)
+      </h2>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">1</span>
+          Long-press the button
+        </div>
+        <div class="step-desc">
+          Long-press the blue "📤 Export to Nexus" button above
+        </div>
+      </div>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">2</span>
+          Add to Bookmarks
+        </div>
+        <div class="step-desc">
+          Select "Add to Bookmarks" or "Add Bookmark" from the menu
+        </div>
+      </div>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">3</span>
+          Name it (optional)
+        </div>
+        <div class="step-desc">
+          You can rename it to something like "Nexus Export" or keep the default name
+        </div>
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>
+        <i class="fa-solid fa-desktop"></i>
+        Desktop Installation
+      </h2>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">1</span>
+          Show bookmarks bar
+        </div>
+        <div class="step-desc">
+          Press <code>Ctrl+Shift+B</code> (Windows/Linux) or <code>Cmd+Shift+B</code> (Mac) to show your bookmarks bar
+        </div>
+      </div>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">2</span>
+          Drag the button
+        </div>
+        <div class="step-desc">
+          Drag the blue "📤 Export to Nexus" button to your bookmarks bar
+        </div>
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>
+        <i class="fa-solid fa-circle-play"></i>
+        How to Use
+      </h2>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">1</span>
+          Go to the website
+        </div>
+        <div class="step-desc">
+          Open the website you want to export cookies from (e.g., github.com) and make sure you're logged in
+        </div>
+      </div>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">2</span>
+          Click the bookmarklet
+        </div>
+        <div class="step-desc">
+          <strong>Mobile:</strong> Open your bookmarks and tap "📤 Export to Nexus"<br>
+          <strong>Desktop:</strong> Click the bookmarklet in your bookmarks bar
+        </div>
+      </div>
+      
+      <div class="step">
+        <div class="step-title">
+          <span class="step-number">3</span>
+          Automatic import
+        </div>
+        <div class="step-desc">
+          You'll be redirected to Nexus Navigator and your cookies will be imported automatically!
+        </div>
+      </div>
+      
+      <div class="success">
+        <i class="fa-solid fa-circle-check"></i>
+        <strong>Done!</strong> Now the AI can use your authenticated session to navigate on that website without needing your password!
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>
+        <i class="fa-solid fa-shield-halved"></i>
+        Security & Privacy
+      </h2>
+      
+      <p style="color: #718096; font-size: 14px; line-height: 1.8; margin-bottom: 15px;">
+        <strong>Your cookies are safe:</strong>
+      </p>
+      
+      <ul style="color: #718096; font-size: 14px; line-height: 1.8; margin-left: 20px;">
+        <li>Cookies are encrypted before storage</li>
+        <li>Only accessible by your account</li>
+        <li>Used only for AI navigation</li>
+        <li>Never shared with third parties</li>
+        <li>You can delete them anytime from the Sessions page</li>
+      </ul>
+      
+      <div class="warning" style="margin-top: 20px;">
+        <i class="fa-solid fa-info-circle"></i>
+        <strong>Note:</strong> Cookies expire after 30 days. You'll need to re-export them after that.
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>
+        <i class="fa-solid fa-question-circle"></i>
+        Troubleshooting
+      </h2>
+      
+      <div style="color: #718096; font-size: 14px; line-height: 1.8;">
+        <p style="margin-bottom: 15px;">
+          <strong>The bookmarklet doesn't work:</strong><br>
+          Make sure you're on the actual website (not the bookmarklet page) when you click it.
+        </p>
+        
+        <p style="margin-bottom: 15px;">
+          <strong>"No cookies found" message:</strong><br>
+          The website might not have cookies, or you're not logged in. Make sure you're authenticated first.
+        </p>
+        
+        <p style="margin-bottom: 15px;">
+          <strong>Can't add to bookmarks on mobile:</strong><br>
+          Try using the share menu → "Add to Bookmarks" instead of long-pressing.
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
