@@ -338,6 +338,14 @@
           <i class="fa-solid fa-comments"></i>
           <span>Chat</span>
         </a>
+        <a href="/credentials.html" class="nav-item">
+          <i class="fa-solid fa-key"></i>
+          <span>Credentials</span>
+        </a>
+        <a href="/token.html" class="nav-item">
+          <i class="fa-solid fa-puzzle-piece"></i>
+          <span>Extension Token</span>
+        </a>
         <a href="/config.html" class="nav-item">
           <i class="fa-solid fa-gear"></i>
           <span>Configuration</span>
@@ -357,7 +365,7 @@
           <div class="user-avatar" id="userAvatar">U</div>
           <div>
             <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
-            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
+            <div style="font-size: 11px; color: #9090a8;">v0.2.0-beta</div>
           </div>
         </div>
         <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
@@ -378,11 +386,11 @@
       <div class="info-card">
         <h3>
           <i class="fa-solid fa-circle-info"></i>
-          User-Managed Auth
+          Auto-Login avec Credentials
         </h3>
         <p>
-          Vos sessions navigateur sont stockées localement. Lorsque vous vous connectez à un site, 
-          l'IA peut réutiliser cette session pour naviguer en votre nom. Aucun mot de passe n'est stocké.
+          Vos sessions sont créées automatiquement lorsque l'IA se connecte avec vos credentials sauvegardés. 
+          L'IA peut réutiliser ces sessions pour naviguer sans se reconnecter à chaque fois.
         </p>
       </div>
 
@@ -438,7 +446,7 @@
             <div class="empty-state">
               <i class="fa-solid fa-globe"></i>
               <h3>Aucune session</h3>
-              <p>Connectez-vous à des sites via le chat pour créer des sessions</p>
+              <p>Ajoutez des credentials et connectez-vous via le chat pour créer des sessions</p>
             </div>
           `;
         } else {
