@@ -446,6 +446,28 @@ app.get('/api/browser/tabs', requireAuth, async (req, res) => {
 });
 
 // ============================================
+// COOKIES IMPORT ROUTES
+// ============================================
+
+app.post('/api/cookies/import', requireAuth, async (req, res) => {
+  try {
+    const { domain, cookies, cookieString } = req.body;
+    
+    securityLogger.info('COOKIES_IMPORT', {
+      userId: req.userId,
+      domain,
+      cookieCount: cookies.length
+    });
+    
+    const result = await backend.importCookies(req.userId, domain, cookieString);
+    res.json(result);
+  } catch (error) {
+    securityLogger.error('COOKIES_IMPORT_ERROR', { error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============================================
 // CREDENTIALS ROUTES
 // ============================================
 
