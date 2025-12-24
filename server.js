@@ -967,6 +967,42 @@ export class BackendService {
   }
 
   // BROWSER SESSIONS
+  // BROWSER SESSIONS
+  async importCookies(userId, siteDomain, cookieString) {
+    try {
+      // Parse cookie string into array
+      const cookieArray = cookieString.split('; ').map(c => {
+        const [name, ...valueParts] = c.split('=');
+        return {
+          name: name.trim(),
+          value: valueParts.join('='),
+          domain: siteDomain.startsWith('.') ? siteDomain : `.${siteDomain}`
+        };
+      });
+
+      // Save as browser session
+      const sessionData = {
+        cookies: cookieArray,
+        localStorage: {},
+        sessionStorage: {}
+      };
+
+      await this.saveBrowserSession(userId, siteDomain, sessionData);
+
+      console.log(`[Cookies] Imported ${cookieArray.length} cookies for ${siteDomain}`);
+
+      return {
+        success: true,
+        domain: siteDomain,
+        cookieCount: cookieArray.length,
+        message: 'Cookies imported successfully'
+      };
+    } catch (error) {
+      console.error('[Cookies] Import error:', error);
+      throw error;
+    }
+  }
+
   async saveBrowserSession(userId, siteDomain, sessionData) {
     const id = nanoid();
     const now = Date.now();
