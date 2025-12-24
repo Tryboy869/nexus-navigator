@@ -329,6 +329,14 @@
           <i class="fa-solid fa-comments"></i>
           <span>Chat</span>
         </a>
+        <a href="/credentials.html" class="nav-item">
+          <i class="fa-solid fa-key"></i>
+          <span>Credentials</span>
+        </a>
+        <a href="/token.html" class="nav-item">
+          <i class="fa-solid fa-puzzle-piece"></i>
+          <span>Extension Token</span>
+        </a>
         <a href="/config.html" class="nav-item active">
           <i class="fa-solid fa-gear"></i>
           <span>Configuration</span>
@@ -348,7 +356,7 @@
           <div class="user-avatar" id="userAvatar">U</div>
           <div>
             <div style="font-size: 13px; font-weight: 600;" id="userName">User</div>
-            <div style="font-size: 11px; color: #9090a8;">v0.1.0-beta</div>
+            <div style="font-size: 11px; color: #9090a8;">v0.2.0-beta</div>
           </div>
         </div>
         <button style="background: none; border: none; color: #e8e8f0; cursor: pointer; padding: 8px;" id="logoutBtn">
@@ -470,7 +478,7 @@
       fetchModelsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Chargement...</span>';
 
       try {
-        const response = await fetch('/api/providers/fetch-models', {
+        const response = await fetch('/api/providers/test', {
           method: 'POST',
           headers,
           body: JSON.stringify({ provider, apiKey, apiEndpoint: null })
@@ -485,7 +493,7 @@
 
           modelGroup.style.display = 'block';
           saveProviderBtn.style.display = 'flex';
-          
+
           alert(`${data.models.length} modèles trouvés`);
         } else {
           alert('Erreur: ' + data.message);
@@ -548,7 +556,7 @@
         const data = await response.json();
 
         const list = document.getElementById('providersList');
-        
+
         if (!data.providers || data.providers.length === 0) {
           list.innerHTML = '<div class="empty-state">Aucun provider configuré</div>';
         } else {
