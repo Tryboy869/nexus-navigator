@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Import Cookies - Nexus Navigator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .container {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+    
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #667eea;
+      text-decoration: none;
+      font-size: 14px;
+      margin-bottom: 20px;
+      transition: gap 0.2s;
+    }
+    
+    .back-btn:hover {
+      gap: 12px;
+    }
+    
+    h1 {
+      font-size: 28px;
+      color: #2d3748;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .subtitle {
+      color: #718096;
+      margin-bottom: 30px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    
+    .status-card {
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    
+    .status-card.loading {
+      background: rgba(255, 182, 108, 0.15);
+      border: 2px solid rgba(255, 182, 108, 0.3);
+    }
+    
+    .status-card.success {
+      background: rgba(72, 187, 120, 0.15);
+      border: 2px solid rgba(72, 187, 120, 0.3);
+    }
+    
+    .status-card.error {
+      background: rgba(229, 62, 62, 0.15);
+      border: 2px solid rgba(229, 62, 62, 0.3);
+    }
+    
+    .status-icon {
+      font-size: 32px;
+    }
+    
+    .status-card.loading .status-icon {
+      color: #ffb86c;
+    }
+    
+    .status-card.success .status-icon {
+      color: #48bb78;
+    }
+    
+    .status-card.error .status-icon {
+      color: #e53e3e;
+    }
+    
+    .status-content h2 {
+      font-size: 18px;
+      color: #2d3748;
+      margin-bottom: 5px;
+    }
+    
+    .status-content p {
+      font-size: 14px;
+      color: #718096;
+      line-height: 1.5;
+    }
+    
+    .cookie-info {
+      background: #f7fafc;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    
+    .cookie-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    
+    .cookie-row:last-child {
+      border-bottom: none;
+    }
+    
+    .cookie-label {
+      font-weight: 600;
+      color: #718096;
+      font-size: 13px;
+    }
+    
+    .cookie-value {
+      color: #2d3748;
+      font-size: 14px;
+    }
+    
+    .btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 14px 24px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+      text-decoration: none;
+    }
+    
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+    }
+    
+    .info-box {
+      background: rgba(102, 126, 234, 0.1);
+      border: 2px solid rgba(102, 126, 234, 0.3);
+      border-radius: 12px;
+      padding: 15px;
+      margin-top: 20px;
+      font-size: 14px;
+      color: #4a5568;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/dashboard.html" class="back-btn">
+      <i class="fa-solid fa-arrow-left"></i>
+      Back to Dashboard
+    </a>
+    
+    <h1>
+      <i class="fa-solid fa-cookie-bite"></i>
+      Import Cookies
+    </h1>
+    <p class="subtitle">
+      Automatic cookie import from bookmarklet
+    </p>
+    
+    <div class="status-card loading" id="statusCard">
+      <div class="status-icon">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+      </div>
+      <div class="status-content">
+        <h2>Processing...</h2>
+        <p>Importing your cookies</p>
+      </div>
+    </div>
+    
+    <div class="cookie-info" id="cookieInfo" style="display: none;">
+      <div class="cookie-row">
+        <span class="cookie-label">Domain:</span>
+        <span class="cookie-value" id="domainValue">-</span>
+      </div>
+      <div class="cookie-row">
+        <span class="cookie-label">Cookies Found:</span>
+        <span class="cookie-value" id="cookieCount">-</span>
+      </div>
+      <div class="cookie-row">
+        <span class="cookie-label">Imported At:</span>
+        <span class="cookie-value" id="importTime">-</span>
+      </div>
+    </div>
+    
+    <a href="/chat.html" class="btn" id="actionBtn" style="display: none;">
+      <i class="fa-solid fa-comments"></i>
+      Go to Chat
+    </a>
+    
+    <div class="info-box">
+      <i class="fa-solid fa-info-circle"></i>
+      <strong>How it works:</strong> Your cookies are encrypted and stored securely. The AI will use them to authenticate on websites without needing your password.
+    </div>
+  </div>
+  
+  <script>
+    const token = localStorage.getItem('token');
+    
+    if (!token) {
+      window.location.href = '/';
+    }
+    
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+    
+    async function importCookies() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const cookieData = urlParams.get('data');
+      const domain = urlParams.get('domain');
+      
+      const statusCard = document.getElementById('statusCard');
+      const cookieInfo = document.getElementById('cookieInfo');
+      const actionBtn = document.getElementById('actionBtn');
+      
+      if (!cookieData || !domain) {
+        statusCard.className = 'status-card error';
+        statusCard.innerHTML = `
+          <div class="status-icon">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </div>
+          <div class="status-content">
+            <h2>Invalid Request</h2>
+            <p>No cookie data found. Please use the bookmarklet.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Parse cookies
+      const cookies = cookieData.split('; ').map(c => {
+        const [name, value] = c.split('=');
+        return { name, value, domain };
+      });
+      
+      try {
+        // Save to backend
+        const response = await fetch('/api/cookies/import', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            domain,
+            cookies,
+            cookieString: cookieData
+          })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          statusCard.className = 'status-card success';
+          statusCard.innerHTML = `
+            <div class="status-icon">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div class="status-content">
+              <h2>Import Successful!</h2>
+              <p>Cookies imported and ready to use</p>
+            </div>
+          `;
+          
+          // Show cookie info
+          document.getElementById('domainValue').textContent = domain;
+          document.getElementById('cookieCount').textContent = cookies.length;
+          document.getElementById('importTime').textContent = new Date().toLocaleString('fr-FR');
+          cookieInfo.style.display = 'block';
+          actionBtn.style.display = 'flex';
+          
+          // Clear URL params
+          window.history.replaceState({}, document.title, '/import-cookies.html');
+        } else {
+          throw new Error(result.message || 'Import failed');
+        }
+      } catch (error) {
+        statusCard.className = 'status-card error';
+        statusCard.innerHTML = `
+          <div class="status-icon">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </div>
+          <div class="status-content">
+            <h2>Import Failed</h2>
+            <p>${error.message}</p>
+          </div>
+        `;
+      }
+    }
+    
+    importCookies();
+  </script>
+</body>
+</html>
