@@ -1,10 +1,11 @@
-// server.js - NEXUS NAVIGATOR - Backend avec WebSocket pour Extension Chrome
+// server.js - NEXUS NAVIGATOR - Backend avec gestion credentials
 import { createClient } from '@libsql/client';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { nanoid } from 'nanoid';
 import { chromium } from 'playwright';
 import { WebSocketServer } from 'ws';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -12,8 +13,31 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Clé de chiffrement pour les mots de passe
+const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || crypto.randomBytes(32).toString('hex');
+const ENCRYPTION_ALGORITHM = 'aes-256-cbc';
+
+// Fonctions de chiffrement/déchiffrement
+function encrypt(text) {
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv(ENCRYPTION_ALGORITHM, Buffer.from(ENCRYPTION_KEY, 'hex').slice(0, 32), iv);
+  let encrypted = cipher.update(text, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  return iv.toString('hex') + ':' + encrypted;
+}
+
+function decrypt(text) {
+  const parts = text.split(':');
+  const iv = Buffer.from(parts[0], 'hex');
+  const encryptedText = parts[1];
+  const decipher = crypto.createDecipheriv(ENCRYPTION_ALGORITHM, Buffer.from(ENCRYPTION_KEY, 'hex').slice(0, 32), iv);
+  let decrypted = decipher.update(encryptedText, 'hex', 'utf8');
+  decrypted += decipher.final('utf8');
+  return decrypted;
+}
+
 // ============================================
-// NEXUS DECEPTION ENGINE (Inchangé)
+// NEXUS DECEPTION ENGINE
 // ============================================
 
 class NexusDeceptionEngine {
@@ -25,7 +49,7 @@ class NexusDeceptionEngine {
   async initBrowser() {
     if (!this.browser) {
       const isHeadless = process.env.NODE_ENV === 'production' || !process.env.DISPLAY;
-      
+
       this.browser = await chromium.launch({
         headless: isHeadless,
         args: [
@@ -35,16 +59,16 @@ class NexusDeceptionEngine {
           '--disable-gpu'
         ]
       });
-      
+
       console.log(`[Deception Engine] Browser launched in ${isHeadless ? 'HEADLESS' : 'HEADED'} mode`);
     }
     return this.browser;
   }
 
   async deceiveAndCapture(url, options = {}) {
-    const { timeout = 30000 } = options;
+    const { timeout = 30000, credentials = null } = options;
     await this.initBrowser();
-    
+
     const context = await this.browser.newContext({
       viewport: { width: 1920, height: 1080 },
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -67,9 +91,25 @@ class NexusDeceptionEngine {
 
       await page.waitForTimeout(2000);
 
+      // Si credentials fournis, essayer de se connecter
+      if (credentials) {
+        console.log('[Deception] 🔑 Attempting auto-login...');
+        const loginResult = await this.autoLogin(page, credentials);
+        if (loginResult.success) {
+          console.log('[Deception] ✅ Auto-login successful!');
+          await page.waitForTimeout(3000);
+        }
+      }
+
       console.log('[Deception] ✅ Site thinks: "Fully rendered!"');
 
       const structure = await this.extractStructure(page);
+      
+      // Sauvegarder les cookies et storage
+      const cookies = await context.cookies();
+      const localStorage = await page.evaluate(() => JSON.stringify(window.localStorage));
+      const sessionStorage = await page.evaluate(() => JSON.stringify(window.sessionStorage));
+      
       await context.close();
 
       const lmdom = this.buildLMDOM(structure);
@@ -79,19 +119,63 @@ class NexusDeceptionEngine {
         url: structure.url,
         lmdom,
         structure,
+        session: {
+          cookies,
+          localStorage,
+          sessionStorage
+        },
         stats: {
           navigationLinks: structure.navigation.length,
           contentSections: structure.mainContent.length,
           forms: structure.forms.length,
           totalElements: structure.interactive.length,
           tokens: Math.ceil(lmdom.length / 4),
-          deceptionMode: 'full'
+          deceptionMode: 'full',
+          authenticated: credentials ? true : false
         }
       };
 
     } catch (error) {
       await context.close();
       throw error;
+    }
+  }
+
+  async autoLogin(page, credentials) {
+    try {
+      // Détecter les champs login
+      const usernameField = await page.$('input[type="email"], input[type="text"][name*="user"], input[name*="email"], input[id*="user"], input[id*="email"]');
+      const passwordField = await page.$('input[type="password"]');
+      
+      if (!usernameField || !passwordField) {
+        return { success: false, reason: 'Login form not found' };
+      }
+
+      // Remplir les champs
+      await usernameField.fill(credentials.username);
+      await page.waitForTimeout(500);
+      await passwordField.fill(credentials.password);
+      await page.waitForTimeout(500);
+
+      // Chercher et cliquer sur le bouton submit
+      const submitBtn = await page.$('button[type="submit"], input[type="submit"], button:has-text("Log in"), button:has-text("Sign in"), button:has-text("Login")');
+      
+      if (submitBtn) {
+        await submitBtn.click();
+        await page.waitForTimeout(3000);
+        
+        // Vérifier si toujours sur la page de login
+        const stillOnLogin = await page.$('input[type="password"]');
+        if (stillOnLogin) {
+          return { success: false, reason: 'Login failed - still on login page' };
+        }
+        
+        return { success: true };
+      }
+
+      return { success: false, reason: 'Submit button not found' };
+    } catch (error) {
+      return { success: false, reason: error.message };
     }
   }
 
@@ -240,11 +324,11 @@ class NexusDeceptionEngine {
           if (i < 15) {
             const title = getText(h);
             const level = parseInt(h.tagName[1]);
-            
+
             let content = '';
             let sibling = h.nextElementSibling;
             let count = 0;
-            
+
             while (sibling && !sibling.matches('h1,h2,h3,h4,h5,h6') && count < 5) {
               const text = getText(sibling);
               if (text) content += text + '\n';
@@ -390,14 +474,14 @@ class NexusDeceptionEngine {
       output += `## INTERACTIVE ELEMENTS\n`;
       const links = structure.interactive.filter(e => e.type === 'link');
       const buttons = structure.interactive.filter(e => e.type === 'button');
-      
+
       if (links.length > 0) {
         output += `\n### Links\n`;
         links.forEach(link => {
           output += `- [${link.text}](${link.href}) \`id="${link.id}"\`\n`;
         });
       }
-      
+
       if (buttons.length > 0) {
         output += `\n### Buttons\n`;
         buttons.forEach(btn => {
@@ -529,7 +613,7 @@ Rules:
 }
 
 // ============================================
-// BACKEND SERVICE WITH WEBSOCKET
+// BACKEND SERVICE
 // ============================================
 
 export class BackendService {
@@ -539,8 +623,8 @@ export class BackendService {
     this.browsers = new Map();
     this.activeSessions = new Map();
     this.lastPageCapture = new Map();
-    this.extensionConnections = new Map(); // userId -> WebSocket
-    this.pendingCommands = new Map(); // commandId -> {resolve, reject, timeout}
+    this.extensionConnections = new Map();
+    this.pendingCommands = new Map();
   }
 
   async init() {
@@ -548,13 +632,13 @@ export class BackendService {
       url: process.env.TURSO_DATABASE_URL,
       authToken: process.env.TURSO_AUTH_TOKEN,
     });
-    
+
     await this.initTables();
     console.log('[Backend] Turso Database connected');
     console.log('[Backend] 🎭 Deception Engine initialized');
+    console.log('[Backend] 🔐 Credentials encryption ready');
   }
 
-  // WebSocket Server Init
   initWebSocket(server) {
     const wss = new WebSocketServer({ server });
 
@@ -572,7 +656,6 @@ export class BackendService {
       });
 
       ws.on('close', () => {
-        // Remove extension connection
         for (const [userId, connection] of this.extensionConnections.entries()) {
           if (connection === ws) {
             this.extensionConnections.delete(userId);
@@ -590,7 +673,6 @@ export class BackendService {
   async handleWebSocketMessage(ws, data) {
     switch (data.type) {
       case 'auth':
-        // Authentifier l'extension
         const verification = this.verifyToken(data.token);
         if (verification.success) {
           ws.userId = verification.userId;
@@ -606,7 +688,6 @@ export class BackendService {
         break;
 
       case 'tabs':
-        // L'extension envoie la liste des onglets
         if (ws.userId) {
           this.activeSessions.set(ws.userId, {
             tabs: data.tabs,
@@ -617,7 +698,6 @@ export class BackendService {
         break;
 
       case 'response':
-        // Réponse à une commande
         const command = this.pendingCommands.get(data.commandId);
         if (command) {
           clearTimeout(command.timeout);
@@ -627,7 +707,6 @@ export class BackendService {
         break;
 
       case 'pageContent':
-        // Contenu d'une page extrait par l'extension
         if (ws.userId) {
           this.lastPageCapture.set(ws.userId, {
             lmdom: data.lmdom,
@@ -643,17 +722,17 @@ export class BackendService {
 
   async sendCommandToExtension(userId, command) {
     const ws = this.extensionConnections.get(userId);
-    if (!ws || ws.readyState !== 1) { // 1 = OPEN
-      throw new Error('Extension not connected. Please install Nexus Connector.');
+    if (!ws || ws.readyState !== 1) {
+      throw new Error('Extension not connected');
     }
 
     const commandId = nanoid();
-    
+
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pendingCommands.delete(commandId);
         reject(new Error('Command timeout'));
-      }, 30000); // 30 secondes
+      }, 30000);
 
       this.pendingCommands.set(commandId, { resolve, reject, timeout });
 
@@ -696,12 +775,29 @@ export class BackendService {
     `);
 
     await this.db.execute(`
+      CREATE TABLE IF NOT EXISTS credentials (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        site_name TEXT NOT NULL,
+        site_domain TEXT NOT NULL,
+        username TEXT NOT NULL,
+        password_encrypted TEXT NOT NULL,
+        additional_fields TEXT,
+        last_used INTEGER,
+        created_at INTEGER NOT NULL,
+        is_active INTEGER DEFAULT 1,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    await this.db.execute(`
       CREATE TABLE IF NOT EXISTS browser_sessions (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
         site_domain TEXT NOT NULL,
-        session_file TEXT NOT NULL,
+        session_data TEXT NOT NULL,
         created_at INTEGER NOT NULL,
+        expires_at INTEGER,
         last_used INTEGER NOT NULL,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
@@ -737,10 +833,11 @@ export class BackendService {
 
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_workflows_user ON workflows(user_id)`);
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_browser_sessions_user ON browser_sessions(user_id)`);
+    await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_credentials_user_domain ON credentials(user_id, site_domain)`);
     await this.db.execute(`CREATE INDEX IF NOT EXISTS idx_usage_stats_user_date ON usage_stats(user_id, date)`);
   }
 
-  // AUTH (Inchangé)
+  // AUTH
   async register(email, password) {
     try {
       const id = nanoid();
@@ -770,9 +867,9 @@ export class BackendService {
       sql: 'SELECT * FROM users WHERE email = ?',
       args: [email]
     });
-    
+
     const user = result.rows[0];
-    
+
     if (!user) {
       return { success: false, message: 'Invalid credentials' };
     }
@@ -807,7 +904,124 @@ export class BackendService {
     }
   }
 
-  // API PROVIDERS (Inchangé - voir code précédent pour le reste)
+  // CREDENTIALS MANAGEMENT
+  async addCredential(userId, siteName, siteDomain, username, password, additionalFields = null) {
+    const id = nanoid();
+    const now = Date.now();
+    const passwordEncrypted = encrypt(password);
+
+    await this.db.execute({
+      sql: 'INSERT INTO credentials (id, user_id, site_name, site_domain, username, password_encrypted, additional_fields, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      args: [id, userId, siteName, siteDomain, username, passwordEncrypted, additionalFields ? JSON.stringify(additionalFields) : null, now]
+    });
+
+    return { success: true, credentialId: id };
+  }
+
+  async getCredentials(userId) {
+    const result = await this.db.execute({
+      sql: 'SELECT id, site_name, site_domain, username, created_at, last_used FROM credentials WHERE user_id = ? AND is_active = 1 ORDER BY site_name',
+      args: [userId]
+    });
+
+    return { success: true, credentials: result.rows };
+  }
+
+  async getCredentialForSite(userId, siteDomain) {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM credentials WHERE user_id = ? AND site_domain = ? AND is_active = 1 LIMIT 1',
+      args: [userId, siteDomain]
+    });
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const cred = result.rows[0];
+    const password = decrypt(cred.password_encrypted);
+
+    return {
+      id: cred.id,
+      siteName: cred.site_name,
+      siteDomain: cred.site_domain,
+      username: cred.username,
+      password: password,
+      additionalFields: cred.additional_fields ? JSON.parse(cred.additional_fields) : null
+    };
+  }
+
+  async deleteCredential(userId, credentialId) {
+    await this.db.execute({
+      sql: 'DELETE FROM credentials WHERE id = ? AND user_id = ?',
+      args: [credentialId, userId]
+    });
+
+    return { success: true };
+  }
+
+  async updateCredentialLastUsed(credentialId) {
+    await this.db.execute({
+      sql: 'UPDATE credentials SET last_used = ? WHERE id = ?',
+      args: [Date.now(), credentialId]
+    });
+  }
+
+  // BROWSER SESSIONS
+  async saveBrowserSession(userId, siteDomain, sessionData) {
+    const id = nanoid();
+    const now = Date.now();
+    const expiresAt = now + (30 * 24 * 60 * 60 * 1000); // 30 jours
+
+    await this.db.execute({
+      sql: 'INSERT INTO browser_sessions (id, user_id, site_domain, session_data, created_at, expires_at, last_used) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [id, userId, siteDomain, JSON.stringify(sessionData), now, expiresAt, now]
+    });
+
+    return { success: true, sessionId: id };
+  }
+
+  async getBrowserSession(userId, siteDomain) {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM browser_sessions WHERE user_id = ? AND site_domain = ? AND expires_at > ? ORDER BY last_used DESC LIMIT 1',
+      args: [userId, siteDomain, Date.now()]
+    });
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const session = result.rows[0];
+
+    await this.db.execute({
+      sql: 'UPDATE browser_sessions SET last_used = ? WHERE id = ?',
+      args: [Date.now(), session.id]
+    });
+
+    return {
+      id: session.id,
+      sessionData: JSON.parse(session.session_data)
+    };
+  }
+
+  async getBrowserSessions(userId) {
+    const result = await this.db.execute({
+      sql: 'SELECT id, site_domain, created_at, last_used FROM browser_sessions WHERE user_id = ? ORDER BY last_used DESC',
+      args: [userId]
+    });
+
+    return { success: true, sessions: result.rows };
+  }
+
+  async deleteSession(userId, sessionId) {
+    await this.db.execute({
+      sql: 'DELETE FROM browser_sessions WHERE id = ? AND user_id = ?',
+      args: [sessionId, userId]
+    });
+
+    return { success: true };
+  }
+
+  // API PROVIDERS
   async addProvider(userId, provider, apiKey, apiEndpoint, model) {
     const id = nanoid();
     const now = Date.now();
@@ -853,11 +1067,11 @@ export class BackendService {
         const response = await fetch('https://api.groq.com/openai/v1/models', {
           headers: { 'Authorization': `Bearer ${apiKey}` }
         });
-        
+
         if (!response.ok) {
           throw new Error('Invalid API key or connection failed');
         }
-        
+
         const data = await response.json();
         return {
           success: true,
@@ -868,19 +1082,19 @@ export class BackendService {
           }))
         };
       }
-      
+
       if (provider === 'openai') {
         const response = await fetch('https://api.openai.com/v1/models', {
           headers: { 'Authorization': `Bearer ${apiKey}` }
         });
-        
+
         if (!response.ok) {
           throw new Error('Invalid API key or connection failed');
         }
-        
+
         const data = await response.json();
         const gptModels = data.data.filter(m => m.id.includes('gpt'));
-        
+
         return {
           success: true,
           models: gptModels.map(m => ({
@@ -890,7 +1104,7 @@ export class BackendService {
           }))
         };
       }
-      
+
       if (provider === 'anthropic') {
         return {
           success: true,
@@ -901,15 +1115,15 @@ export class BackendService {
           ]
         };
       }
-      
+
       return { success: false, message: 'Unknown provider' };
-      
+
     } catch (error) {
       return { success: false, message: error.message };
     }
   }
 
-  // WORKFLOW EXECUTION WITH EXTENSION
+  // WORKFLOW EXECUTION
   async executeWorkflow(userId, prompt) {
     const workflowId = nanoid();
     const startTime = Date.now();
@@ -925,15 +1139,12 @@ export class BackendService {
         throw new Error('No active AI provider configured. Go to Configuration and add one (Groq is free!)');
       }
 
-      // Check if extension is connected
       const hasExtension = this.extensionConnections.has(userId);
 
       let result;
       if (hasExtension) {
-        // Use extension (user's tabs with real sessions)
         result = await this.runAIWorkflowWithExtension(userId, prompt, provider);
       } else {
-        // Fallback to Deception Engine
         result = await this.runAIWorkflow(userId, prompt, provider);
       }
 
@@ -984,35 +1195,28 @@ export class BackendService {
     }
   }
 
-  // Workflow with Extension (User's real tabs)
   async runAIWorkflowWithExtension(userId, prompt, provider) {
     const steps = [];
-    
     steps.push({ action: 'extension_mode', timestamp: Date.now() });
 
-    // Get user's tabs
     const tabs = this.getUserTabs(userId);
-    
-    // Find relevant tab
     const lowerPrompt = prompt.toLowerCase();
     let targetTab = null;
-    
+
     if (lowerPrompt.includes('github')) {
       targetTab = tabs.find(t => t.url.includes('github.com'));
     } else if (lowerPrompt.includes('gmail')) {
       targetTab = tabs.find(t => t.url.includes('mail.google.com'));
     }
 
-    // If target tab exists, extract content
     if (targetTab) {
       steps.push({ action: 'extract_from_tab', tab: targetTab.title, timestamp: Date.now() });
-      
+
       const result = await this.sendCommandToExtension(userId, {
         type: 'extractContent',
         tabId: targetTab.id
       });
 
-      // Store extracted content
       this.lastPageCapture.set(userId, {
         lmdom: result.lmdom,
         pageTitle: result.title,
@@ -1021,7 +1225,6 @@ export class BackendService {
         timestamp: Date.now()
       });
 
-      // Use LLM to analyze
       const llmResponse = await callLLM(provider, prompt, result.lmdom);
 
       return {
@@ -1038,7 +1241,6 @@ export class BackendService {
         confidence: 'HIGH'
       };
     } else {
-      // No matching tab, ask user to open one
       return {
         status: 'partial',
         data: {
@@ -1052,26 +1254,19 @@ export class BackendService {
     }
   }
 
-  // Workflow with Deception Engine (fallback)
   async runAIWorkflow(userId, prompt, provider) {
     const steps = [];
     const lowerPrompt = prompt.toLowerCase();
-    
+
     const questionKeywords = ['quel', 'what', 'qui', 'who', 'où', 'where', 'comment', 'how', 'pourquoi', 'why'];
     const isQuestion = questionKeywords.some(kw => lowerPrompt.includes(kw));
-    
+
     if (isQuestion && this.lastPageCapture.has(userId)) {
       const lastCapture = this.lastPageCapture.get(userId);
-      
-      steps.push({ 
-        action: 'llm_answer', 
-        question: prompt,
-        timestamp: Date.now() 
-      });
-      
+      steps.push({ action: 'llm_answer', question: prompt, timestamp: Date.now() });
+
       try {
         const answer = await callLLM(provider, prompt, lastCapture.lmdom);
-        
         return {
           status: 'success',
           data: {
@@ -1086,38 +1281,34 @@ export class BackendService {
       } catch (error) {
         return {
           status: 'error',
-          data: {
-            message: 'Failed to analyze page: ' + error.message
-          },
+          data: { message: 'Failed to analyze page: ' + error.message },
           steps,
           confidence: 'LOW'
         };
       }
     }
-    
+
+    // Détecter URL et domaine
     const urlMatch = prompt.match(/https?:\/\/[^\s]+/);
     let targetUrl = null;
-    
+    let siteDomain = null;
+
     if (urlMatch) {
       targetUrl = urlMatch[0];
+      siteDomain = new URL(targetUrl).hostname;
     } else if (lowerPrompt.includes('github')) {
-      const githubPathMatch = prompt.match(/github\.com\/[\w\-]+/i);
-      if (githubPathMatch) {
-        targetUrl = 'https://' + githubPathMatch[0];
-      } else {
-        targetUrl = 'https://github.com';
-      }
+      targetUrl = 'https://github.com';
+      siteDomain = 'github.com';
     } else if (lowerPrompt.includes('google')) {
       targetUrl = 'https://www.google.com';
-    } else if (lowerPrompt.includes('stack overflow')) {
-      targetUrl = 'https://stackoverflow.com';
+      siteDomain = 'google.com';
     }
-    
+
     if (!targetUrl) {
       return {
         status: 'partial',
         data: {
-          message: 'Please provide a URL or website name. Examples: "Go to GitHub", "Visit https://example.com"',
+          message: 'Please provide a URL or website name. Examples: "Go to GitHub", "Connect to my GitHub account"',
           usedExtension: false
         },
         steps,
@@ -1127,15 +1318,30 @@ export class BackendService {
 
     try {
       steps.push({ action: 'deception_navigate', url: targetUrl, timestamp: Date.now() });
+
+      // Vérifier si credentials disponibles
+      const credentials = await this.getCredentialForSite(userId, siteDomain);
       
-      const deceptionResult = await this.deceptionEngine.deceiveAndCapture(targetUrl);
-      
+      let deceptionResult;
+      if (credentials && (lowerPrompt.includes('connect') || lowerPrompt.includes('login') || lowerPrompt.includes('sign in'))) {
+        steps.push({ action: 'auto_login_attempt', site: siteDomain, timestamp: Date.now() });
+        deceptionResult = await this.deceptionEngine.deceiveAndCapture(targetUrl, { credentials });
+        
+        // Sauvegarder la session
+        if (deceptionResult.session) {
+          await this.saveBrowserSession(userId, siteDomain, deceptionResult.session);
+          await this.updateCredentialLastUsed(credentials.id);
+        }
+      } else {
+        deceptionResult = await this.deceptionEngine.deceiveAndCapture(targetUrl);
+      }
+
       steps.push({ 
         action: 'extract_structure', 
         elements: deceptionResult.stats.totalElements, 
         timestamp: Date.now() 
       });
-      
+
       this.lastPageCapture.set(userId, {
         lmdom: deceptionResult.lmdom,
         pageTitle: deceptionResult.structure.title,
@@ -1143,12 +1349,12 @@ export class BackendService {
         structure: deceptionResult.structure,
         timestamp: Date.now()
       });
-      
+
       steps.push({ action: 'llm_analysis', timestamp: Date.now() });
-      
+
       const llmPrompt = `The user said: "${prompt}"\n\nProvide a helpful, conversational response based on what you found on the page.`;
       const llmResponse = await callLLM(provider, llmPrompt, deceptionResult.lmdom);
-      
+
       return {
         status: 'success',
         data: {
@@ -1157,13 +1363,14 @@ export class BackendService {
           pageTitle: deceptionResult.structure.title,
           stats: deceptionResult.stats,
           usedExtension: false,
+          authenticated: credentials ? true : false,
           navigation: deceptionResult.structure.navigation.slice(0, 10),
           forms: deceptionResult.structure.forms.length > 0 ? deceptionResult.structure.forms[0] : null
         },
         steps,
         confidence: 'HIGH'
       };
-      
+
     } catch (error) {
       return {
         status: 'error',
@@ -1176,16 +1383,6 @@ export class BackendService {
         confidence: 'LOW'
       };
     }
-  }
-
-  // BROWSER SESSIONS
-  async getBrowserSessions(userId) {
-    const result = await this.db.execute({
-      sql: 'SELECT id, site_domain, created_at, last_used FROM browser_sessions WHERE user_id = ? ORDER BY last_used DESC',
-      args: [userId]
-    });
-
-    return { success: true, sessions: result.rows };
   }
 
   // WORKFLOWS HISTORY
@@ -1229,7 +1426,7 @@ export class BackendService {
   // USAGE STATS
   async updateUsageStats(userId, success) {
     const date = new Date().toISOString().split('T')[0];
-    
+
     const existing = await this.db.execute({
       sql: 'SELECT * FROM usage_stats WHERE user_id = ? AND date = ?',
       args: [userId, date]
