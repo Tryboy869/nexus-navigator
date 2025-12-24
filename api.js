@@ -446,6 +446,55 @@ app.get('/api/browser/tabs', requireAuth, async (req, res) => {
 });
 
 // ============================================
+// CREDENTIALS ROUTES
+// ============================================
+
+app.post('/api/credentials', requireAuth, async (req, res) => {
+  try {
+    const { siteName, siteDomain, username, password, additionalFields } = req.body;
+    const result = await backend.addCredential(req.userId, siteName, siteDomain, username, password, additionalFields);
+    res.json(result);
+  } catch (error) {
+    securityLogger.error('CREDENTIAL_ERROR', { error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.get('/api/credentials', requireAuth, async (req, res) => {
+  try {
+    const result = await backend.getCredentials(req.userId);
+    res.json(result);
+  } catch (error) {
+    securityLogger.error('CREDENTIAL_ERROR', { error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.delete('/api/credentials/:id', requireAuth, async (req, res) => {
+  try {
+    const result = await backend.deleteCredential(req.userId, req.params.id);
+    res.json(result);
+  } catch (error) {
+    securityLogger.error('CREDENTIAL_ERROR', { error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============================================
+// SESSIONS ROUTES (updated)
+// ============================================
+
+app.delete('/api/browser/sessions/:id', requireAuth, async (req, res) => {
+  try {
+    const result = await backend.deleteSession(req.userId, req.params.id);
+    res.json(result);
+  } catch (error) {
+    securityLogger.error('SESSION_ERROR', { error: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============================================
 // API PROVIDERS ROUTES
 // ============================================
 
