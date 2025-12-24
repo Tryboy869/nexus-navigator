@@ -747,11 +747,11 @@
             Open Chrome Extensions
           </div>
           <div class="install-step-desc">
-            Open chrome://extensions/ in a new tab
+            Type <strong>chrome://extensions/</strong> in your browser address bar (you cannot click a link for security reasons)
           </div>
-          <button class="install-btn-action" onclick="window.open('chrome://extensions/', '_blank')">
-            <i class="fa-solid fa-external-link-alt"></i>
-            Open Extensions Page
+          <button class="install-btn-action" id="copyExtensionUrl">
+            <i class="fa-solid fa-copy"></i>
+            Copy URL
           </button>
         </div>
 
@@ -781,7 +781,7 @@
             Connect Extension
           </div>
           <div class="install-step-desc">
-            Click the Nexus Connector icon in your extensions, paste your token, and click Connect
+            Click the Nexus Connector icon in your extensions, paste your token from the <a href="/token.html" style="color: #667eea; text-decoration: underline;">Token page</a>, and click Connect
           </div>
         </div>
 
@@ -816,6 +816,14 @@
         <a href="/chat.html" class="nav-item active">
           <i class="fa-solid fa-comments"></i>
           <span>Chat</span>
+        </a>
+        <a href="/credentials.html" class="nav-item">
+          <i class="fa-solid fa-key"></i>
+          <span>Credentials</span>
+        </a>
+        <a href="/token.html" class="nav-item">
+          <i class="fa-solid fa-puzzle-piece"></i>
+          <span>Extension Token</span>
         </a>
         <a href="/config.html" class="nav-item">
           <i class="fa-solid fa-gear"></i>
@@ -983,6 +991,24 @@
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-download"></i> Download ZIP';
         alert('Download failed. Please try again.');
+      }
+    });
+
+    // Copy chrome://extensions/ URL
+    document.getElementById('copyExtensionUrl').addEventListener('click', async () => {
+      const btn = document.getElementById('copyExtensionUrl');
+      try {
+        await navigator.clipboard.writeText('chrome://extensions/');
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+        btn.disabled = true;
+        
+        setTimeout(() => {
+          btn.innerHTML = originalHTML;
+          btn.disabled = false;
+        }, 2000);
+      } catch (error) {
+        alert('Please type chrome://extensions/ manually in your address bar');
       }
     });
 
